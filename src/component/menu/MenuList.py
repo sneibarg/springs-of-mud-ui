@@ -59,5 +59,5 @@ class MenuList:
             if hovered_idx == idx:
                 Rect(panel.x + 1, yy, panel.w - 2, self.m.item_h - 1).fill(ctx, self.m.item_hover_bg)
 
-            self.text.draw_text(ctx, x=panel.x + self.m.pad_x, y=yy + self.m.item_text_y, text=it.label, col=self.m.text_col)
+            self.text.draw_text(ctx, x=panel.x + self.m.pad_x, y=yy + self.m.item_text_y, text=it.label, col=self.m.text_col if it.enabled else 5)
             yy += self.m.item_h

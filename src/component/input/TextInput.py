@@ -4,7 +4,8 @@ from typing import Optional
 from clipboard.Clipboard import Clipboard, default_clipboard
 import component.input.Keys as Keys
 
-import pyxel
+from component.input.KeySource import KeySource
+from component.input.PyxelKeySource import PyxelKeySource
 
 
 class TextInput:
@@ -20,7 +21,7 @@ class TextInput:
     - Ctrl+V paste (requires clipboard)
     """
 
-    def __init__(self, max_len: int = 120, history_cap: int = 200, clipboard: Optional[Clipboard] = None):
+    def __init__(self, max_len: int = 120, history_cap: int = 200, clipboard: Optional[Clipboard] = None, *, keys: KeySource | None = None):
         self.buf: str = ""
         self.cursor: int = 0
         self.max_len = max_len
@@ -30,46 +31,35 @@ class TextInput:
         self.selection_end: int | None = None
 
         self.clipboard: Optional[Clipboard] = clipboard if clipboard is not None else default_clipboard()
+        self.keys = keys if keys is not None else PyxelKeySource()
 
     def _ctrl_down(self) -> bool:
-        return pyxel.btn(Keys.KEY_LCTRL) or pyxel.btn(Keys.KEY_RCTRL)
+        return self.keys.btn(Keys.KEY_LCTRL) or self.keys.btn(Keys.KEY_RCTRL)
 
     def _consume_text(self) -> None:
         # Letters A-Z
         for i in range(26):
             key = getattr(Keys, f"KEY_{chr(ord('A') + i)}")
-            if pyxel.btnp(key):
+            if self.keys.btnp(key):
                 ch = chr(ord("a") + i)
-                if pyxel.btn(Keys.KEY_LSHIFT) or pyxel.btn(Keys.KEY_RSHIFT):
+                if self.keys.btn(Keys.KEY_LSHIFT) or self.keys.btn(Keys.KEY_RSHIFT):
                     ch = ch.upper()
                 self.insert(ch)
 
         # Digits 0-9
         for i in range(10):
             key = getattr(Keys, f"KEY_{i}")
-            if pyxel.btnp(key):
+            if self.keys.btnp(key):
                 self.insert(str(i))
 
         # Space
-        if pyxel.btnp(Keys.KEY_SPACE):
+        if self.keys.btnp(Keys.KEY_SPACE):
             self.insert(" ")
 
         # Punctuation
-        punct = [
-            (Keys.KEY_MINUS, "-"),
-            (Keys.KEY_EQUALS, "="),
-            (Keys.KEY_LEFTBRACKET, "["),
-            (Keys.KEY_RIGHTBRACKET, "]"),
-            (Keys.KEY_BACKSLASH, "\\"),
-            (Keys.KEY_SEMICOLON, ";"),
-            (Keys.KEY_APOSTROPHE, "'"),
-            (Keys.KEY_COMMA, ","),
-            (Keys.KEY_PERIOD, "."),
-            (Keys.KEY_SLASH, "/"),
-            (Keys.KEY_GRAVE, "`"),
-        ]
+        punct = [ (Keys.KEY_MINUS, "-"), (Keys.KEY_EQUALS, "="), (Keys.KEY_LEFTBRACKET, "["), (Keys.KEY_RIGHTBRACKET, "]"), (Keys.KEY_BACKSLASH, "\\"), (Keys.KEY_SEMICOLON, ";"), (Keys.KEY_APOSTROPHE, "'"), (Keys.KEY_COMMA, ","), (Keys.KEY_PERIOD, "."), (Keys.KEY_SLASH, "/"), (Keys.KEY_GRAVE, "`")]
         for key, ch in punct:
-            if pyxel.btnp(key):
+            if self.keys.btnp(key):
                 self.insert(ch)
 
     def insert(self, s: str) -> None:
@@ -191,40 +181,40 @@ class TextInput:
     def update(self) -> str | None:
         # --- clipboard / editor shortcuts ---
         if self._ctrl_down():
-            if pyxel.btnp(Keys.KEY_A):
+            if self.keys.btnp(Keys.KEY_A):
                 self.select_all()
                 return None
 
-            if pyxel.btnp(Keys.KEY_C):
+            if self.keys.btnp(Keys.KEY_C):
                 self._copy_selection()
                 return None
 
-            if pyxel.btnp(Keys.KEY_X):
+            if self.keys.btnp(Keys.KEY_X):
                 self._cut_selection()
                 return None
 
-            if pyxel.btnp(Keys.KEY_V):
+            if self.keys.btnp(Keys.KEY_V):
                 self._paste_clipboard()
                 return None
 
         # Cursor movement
-        if pyxel.btnp(Keys.KEY_LEFT, 18, 2):
+        if self.keys.btnp(Keys.KEY_LEFT, 18, 2):
             self.clear_selection()
             self.move_cursor(-1)
-        if pyxel.btnp(Keys.KEY_RIGHT, 18, 2):
+        if self.keys.btnp(Keys.KEY_RIGHT, 18, 2):
             self.clear_selection()
             self.move_cursor(+1)
 
         # History
-        if pyxel.btnp(Keys.KEY_UP):
+        if self.keys.btnp(Keys.KEY_UP):
             self.clear_selection()
             self.history_prev()
-        if pyxel.btnp(Keys.KEY_DOWN):
+        if self.keys.btnp(Keys.KEY_DOWN):
             self.clear_selection()
             self.history_next()
 
         # Backspace / Delete
-        if pyxel.btnp(Keys.KEY_BACKSPACE, 18, 2) or pyxel.btnp(Keys.KEY_DELETE, 18, 2):
+        if self.keys.btnp(Keys.KEY_BACKSPACE, 18, 2) or self.keys.btnp(Keys.KEY_DELETE, 18, 2):
             self.backspace()
 
         # Text entry
@@ -232,7 +222,7 @@ class TextInput:
         self._consume_text()
 
         # Submit
-        if pyxel.btnp(Keys.KEY_RETURN) or pyxel.btnp(Keys.KEY_ENTER):
+        if self.keys.btnp(Keys.KEY_RETURN) or self.keys.btnp(Keys.KEY_ENTER):
             cmd = self.buf.strip()
             self.set_buffer("")
             self.clear_selection()

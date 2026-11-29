@@ -18,9 +18,10 @@ Work from the repository that contains this skill.
 
 The valid target repositories are:
 
-- `springs-of-mud-ui`
 - `springs-of-mud-server`
 - `springs-of-mud-designer`
+- `springs-of-mud-agentic-player`
+- `som-knowledge-machine`
 - `som-server-modulith`
 
 ## Find the gaps

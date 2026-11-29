@@ -9,3 +9,4 @@ class InputState:
     wheel: int
     frame_count: int
     enter: bool = False
+    close_requested: bool = False

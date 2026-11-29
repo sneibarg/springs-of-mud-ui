@@ -115,52 +115,32 @@ class ConnectionSettings:
             y_tnport = fields_top + 12 * row_gap
 
         # --- widgets ---
-        self.in_name = TextInputField(Rect(form_x + pad, y_name + label_to_field, fw, field_h),
-                                      self.m_name, max_len=50, text_field=self.tf)
-        self.in_server = TextInputField(Rect(form_x + pad, y_server + label_to_field, fw, field_h),
-                                        self.m_server, max_len=100, text_field=self.tf)
-        self.api_port = TextInputField(Rect(form_x + pad, y_api_port + label_to_field, 60, field_h),
-                                       self.m_api_port, max_len=5, text_field=self.tf)
-        self.in_account = TextInputField(Rect(form_x + pad, y_acct + label_to_field, fw, field_h),
-                                         self.m_account, max_len=50, text_field=self.tf)
-        self.in_pass = TextInputField(Rect(form_x + pad, y_pass + label_to_field, fw - 120, field_h),
-                                      self.m_pass, max_len=50, text_field=self.tf, mask_char="*")
+        self.in_name = TextInputField(Rect(form_x + pad, y_name + label_to_field, fw, field_h), self.m_name, max_len=50, text_field=self.tf)
+        self.in_server = TextInputField(Rect(form_x + pad, y_server + label_to_field, fw, field_h), self.m_server, max_len=100, text_field=self.tf)
+        self.api_port = TextInputField(Rect(form_x + pad, y_api_port + label_to_field, 60, field_h), self.m_api_port, max_len=5, text_field=self.tf)
+        self.in_account = TextInputField(Rect(form_x + pad, y_acct + label_to_field, fw, field_h), self.m_account, max_len=50, text_field=self.tf)
+        self.in_pass = TextInputField(Rect(form_x + pad, y_pass + label_to_field, fw - 120, field_h), self.m_pass, max_len=50, text_field=self.tf, mask_char="*")
 
         # telnet host + port on one row (host wide, port narrow)
         port_w = 60
         gap = 6
         host_w = fw - port_w - gap
 
-        self.tn_host = TextInputField(Rect(form_x + pad, y_tnhost + label_to_field, fw, field_h),
-                                      self.m_tn_host, max_len=64, text_field=self.tf)
-        self.tn_port = TextInputField(Rect(form_x + pad, y_tnport + label_to_field, port_w, field_h),
-                                      self.m_tn_port, max_len=5, text_field=self.tf)
+        self.tn_host = TextInputField(Rect(form_x + pad, y_tnhost + label_to_field, fw, field_h), self.m_tn_host, max_len=64, text_field=self.tf)
+        self.tn_port = TextInputField(Rect(form_x + pad, y_tnport + label_to_field, port_w, field_h), self.m_tn_port, max_len=5, text_field=self.tf)
 
         # password toggle stays aligned with password row
-        self.btn_toggle_pass = Button(
-            Rect(self.x + self.width - 120, y_pass + label_to_field, 110, field_h),
-            "Show Password", 6, 5, self._toggle_password_visibility
-        )
+        self.btn_toggle_pass = Button( Rect(self.x + self.width - 120, y_pass + label_to_field, 110, field_h), "Show Password", 6, 5, self._toggle_password_visibility )
 
         # --- buttons anchored to bottom ---
         self.btn_new = Button(Rect(form_x + pad, buttons_y, 40, btn_h), "New", 2, 6, self._clear_fields)
-        self.btn_save = Button(Rect(form_x + pad + 50, buttons_y, 50, btn_h), "Save", 2, 3,
-                               self._handle_save_connection)
-        self.btn_connect = Button(Rect(form_x + pad + 110, buttons_y, 60, btn_h), "Connect", 3, 11,
-                                  self._handle_connect)
+        self.btn_save = Button(Rect(form_x + pad + 50, buttons_y, 50, btn_h), "Save", 2, 3, self._handle_save_connection)
+        self.btn_connect = Button(Rect(form_x + pad + 110, buttons_y, 60, btn_h), "Connect", 3, 11, self._handle_connect)
 
         # --- cached label x’s and y’s for draw() ---
         self._form_x = form_x
         self._label_x = form_x + pad
-        self._label_y = {
-            "name": y_name,
-            "server": y_server,
-            "api_port": y_api_port,
-            "account": y_acct,
-            "pass": y_pass,
-            "tn_host": y_tnhost,
-            "tn_port": y_tnport,
-        }
+        self._label_y = { "name": y_name, "server": y_server, "api_port": y_api_port, "account": y_acct, "pass": y_pass, "tn_host": y_tnhost, "tn_port": y_tnport}
         self._status_x = form_x + pad
         self._status_y = status_y
 
@@ -279,15 +259,7 @@ class ConnectionSettings:
             self.status_color = 8
             return
 
-        connection = {
-            "name": name,
-            "server_url": self.m_server.value.strip(),
-            "api_port": self.m_api_port.value.strip(),
-            "account_name": self.m_account.value.strip(),
-            "password": self._obfuscate_password(self.m_pass.value),
-            "telnet_host": self.m_tn_host.value.strip(),
-            "telnet_port": self.m_tn_port.value.strip(),
-        }
+        connection = { "name": name, "server_url": self.m_server.value.strip(), "api_port": self.m_api_port.value.strip(), "account_name": self.m_account.value.strip(), "password": self._obfuscate_password(self.m_pass.value), "telnet_host": self.m_tn_host.value.strip(), "telnet_port": self.m_tn_port.value.strip()}
 
         if self.selected_connection_idx is not None:
             self.saved_connections[self.selected_connection_idx] = connection
@@ -328,16 +300,8 @@ class ConnectionSettings:
             ctx.set_character_list(result.playerCharacterList)
 
         if self.on_connect_callback:
-            connection_info = {
-                "auth_data": result,
-                "server_url": server,
-                "api_port": api_port,
-                "telnet_host": self.m_tn_host.value.strip(),
-                "telnet_port": int(self.m_tn_port.value.strip())
-            }
-            print(f"Before calling callback: {connection_info}")
+            connection_info = { "auth_data": result, "server_url": server, "api_port": api_port, "telnet_host": self.m_tn_host.value.strip(), "telnet_port": int(self.m_tn_port.value.strip()) }
             self.on_connect_callback(connection_info)
-            print(f"After calling callback: {connection_info}")
 
         return result
 

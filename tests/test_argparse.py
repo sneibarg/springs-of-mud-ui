@@ -3,6 +3,7 @@ Test argparse functionality for springs-of-mud-ui.py
 """
 import sys
 import unittest
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
@@ -12,10 +13,7 @@ sys.modules["ui.MudClientUI"].MudClientUI = lambda *args, **kwargs: None
 
 import importlib.util
 
-spec = importlib.util.spec_from_file_location(
-    "main",
-    Path(__file__).parent.parent / "src" / "springs-of-mud-ui.py",
-)
+spec = importlib.util.spec_from_file_location( "main", Path(__file__).parent.parent / "src" / "springs-of-mud-ui.py")
 main_module = importlib.util.module_from_spec(spec)
 
 
@@ -62,38 +60,19 @@ class TestArgparseSpringsOfMudUI(unittest.TestCase):
         print("[PASS] test_parse_arguments_combined")
 
     def test_setup_install_dir_new(self):
-        test_dir = Path("C:/tmp/test_mud_install_new")
-        if test_dir.exists():
-            if (test_dir / "resources").exists():
-                (test_dir / "resources").rmdir()
-            test_dir.rmdir()
-
-        result = main_module.setup_install_dir(str(test_dir), verbose=False)
-
-        self.assertEqual(result, test_dir.resolve())
-        self.assertTrue(result.exists())
-        self.assertTrue(result.is_dir())
-        self.assertTrue((result / "resources").exists())
-        self.assertTrue((result / "resources").is_dir())
-
-        (test_dir / "resources").rmdir()
-        test_dir.rmdir()
-        print("[PASS] test_setup_install_dir_new")
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as directory:
+            test_dir = Path(directory) / "new-install"
+            result = main_module.setup_install_dir(str(test_dir), verbose=False)
+            self.assertEqual(result, test_dir.resolve())
+            self.assertTrue(test_dir.is_dir())
+            self.assertTrue((test_dir / "resources").is_dir())
 
     def test_setup_install_dir_existing(self):
-        test_dir = Path("C:/tmp/test_mud_install_existing")
-        test_dir.mkdir(exist_ok=True)
-
-        result = main_module.setup_install_dir(str(test_dir), verbose=False)
-
-        self.assertEqual(result, test_dir.resolve())
-        self.assertTrue(result.exists())
-        self.assertTrue(result.is_dir())
-        self.assertTrue((result / "resources").exists())
-
-        (test_dir / "resources").rmdir()
-        test_dir.rmdir()
-        print("[PASS] test_setup_install_dir_existing")
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[1]) as directory:
+            test_dir = Path(directory)
+            result = main_module.setup_install_dir(str(test_dir), verbose=False)
+            self.assertEqual(result, test_dir.resolve())
+            self.assertTrue((test_dir / "resources").is_dir())
 
     def test_setup_install_dir_relative(self):
         result = main_module.setup_install_dir(".", verbose=False)

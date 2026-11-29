@@ -10,10 +10,7 @@ class GameWorld:
         pass
 
     def draw(self, ctx) -> None:
-        x0 = ctx.layout.game_x
-        y0 = 10
-        w = ctx.layout.game_w
-        h = ctx.layout.game_h - 10
+        x0, y0, w, h = ctx.layout.graphics_bounds.bounds()
 
         ctx.gfx.clip(x0, y0, w, h)
         for y in range(y0, y0 + h, 8):

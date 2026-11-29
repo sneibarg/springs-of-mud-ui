@@ -1,0 +1,3 @@
+-r requirements.txt
+# Supply the companion wheel with --find-links; see docs/reference/AgentIntegration.md.
+som-agentic-player==0.1.0

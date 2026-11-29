@@ -156,6 +156,9 @@ Desktop.ini
 
 # Application specific
 resources/connections.json
+resources/agent_runtime.json
+state/checkpoints/
+session.txt
 connections.json
 *.pyxres
 nul

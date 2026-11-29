@@ -13,10 +13,13 @@ Implement changes in this repository. Read companion repositories when a service
 Open a reference when the work touches that area.
 
 - Component ownership, graphics and input protocols, and mock-based testing ([Component Package](src/component/README.md)).
+- Per-terminal state, logical transcripts, pane bindings, and settings ownership ([Terminals](docs/reference/Terminals.md)).
 - Command-line options, installation directory setup, and startup ([Client Entry Point](src/springs-of-mud-ui.py)).
 - UI orchestration, authentication, connection lifecycle, and display mode changes ([MudClientUI](src/ui/MudClientUI.py)).
 - The update/draw loop and shared component context ([MudClientApp](src/engine/MudClientApp.py), [EngineContext](src/engine/context/EngineContext.py)).
 - REST authentication and telnet negotiation, threading, and line handling ([AuthClient](src/net/rest/AuthClient.py), [TelnetClient](src/net/telnet/TelnetClient.py)).
+- Optional agent dependency setup, settings, and the nonblocking runtime controller ([Agent Integration](docs/reference/AgentIntegration.md)).
+- Unit, graphical, and live-service acceptance checks ([Testing](docs/reference/Testing.md)).
 - Repository alignment reports ([align-repository](.codex/skills/align-repository/SKILL.md)), Python reviews ([python-code-review](.codex/skills/python-code-review/SKILL.md)), and formatting ([compact-python](.codex/skills/compact-python/SKILL.md)).
 - Existing test patterns for startup, display mode changes, terminal whitespace, and rendering ([Argument Parsing](tests/test_argparse.py), [UI Toggle](tests/test_mud_client_ui_toggle.py), [Text Whitespace](tests/test_text_whitespace.py), [Mocks](tests/mocks)).
 

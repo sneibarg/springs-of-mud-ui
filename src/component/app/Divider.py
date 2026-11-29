@@ -10,4 +10,4 @@ class Divider:
         pass
 
     def draw(self, ctx) -> None:
-        ctx.gfx.rect(ctx.layout.game_w, 10, ctx.layout.gutter, ctx.layout.h - 10, 5)
+        ctx.layout.divider_bounds.fill(ctx, 5)

@@ -184,7 +184,7 @@ class MyComponent:
 ### Component with Keyboard Input
 
 ```python
-from component import KeySource, PyxelKeySource
+from component.input import KeySource, PyxelKeySource
 import component as Keys
 
 

@@ -1,22 +1,14 @@
 from __future__ import annotations
 from typing import Optional
 from component.geometry.Rect import Rect
-from component.input.KeySource import KeySource, PyxelKeySource
+from component.input.KeySource import KeySource
+from component.input.PyxelKeySource import PyxelKeySource
 import component.input.Keys as Keys
 from component.render.FieldRenderer import FieldRenderer, default_field_renderer
 
 
 class NumberField:
-    def __init__(
-        self,
-        rect: Rect,
-        value: str,
-        min_val: int,
-        max_val: int,
-        *,
-        renderer: Optional[FieldRenderer] = None,
-        keys: Optional[KeySource] = None,
-    ):
+    def __init__( self, rect: Rect, value: str, min_val: int, max_val: int, *, renderer: Optional[FieldRenderer] = None, keys: Optional[KeySource] = None):
         self.rect = rect
         self.value = value
         self.min_val = min_val
@@ -83,11 +75,4 @@ class NumberField:
         self._clamp()
 
     def draw(self, ctx, label: str) -> None:
-        self.r.draw_text_field(
-            ctx,
-            self.rect,
-            label=label,
-            text=self.value,
-            active=self.active,
-            cursor_pos=self.cursor,
-        )
+        self.r.draw_text_field( ctx, self.rect, label=label, text=self.value, active=self.active, cursor_pos=self.cursor)

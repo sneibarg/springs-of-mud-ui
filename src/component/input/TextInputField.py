@@ -5,7 +5,8 @@ from typing import Optional
 
 from component.geometry.Rect import Rect
 from component.render.TextField import TextField
-from component.input.KeySource import KeySource, PyxelKeySource
+from component.input.KeySource import KeySource
+from component.input.PyxelKeySource import PyxelKeySource
 import component.input.Keys as Keys
 
 
@@ -24,22 +25,7 @@ class TextInputField:
       - no direct pyxel usage: uses ctx.input + injected KeySource
     """
 
-    def __init__(
-        self,
-        rect: Rect,
-        model: TextInputModel,
-        *,
-        max_len: int = 100,
-        border_idle: int = 5,
-        border_active: int = 11,
-        fill_col: int = 0,
-        text_col: int = 7,
-        caret_col: int = 7,
-        blink_div: int = 20,
-        text_field: Optional[TextField] = None,
-        mask_char: Optional[str] = None,
-        keys: Optional[KeySource] = None,
-    ):
+    def __init__( self, rect: Rect, model: TextInputModel, *, max_len: int = 100, border_idle: int = 5, border_active: int = 11, fill_col: int = 0, text_col: int = 7, caret_col: int = 7, blink_div: int = 20, text_field: Optional[TextField] = None, mask_char: Optional[str] = None, keys: Optional[KeySource] = None):
         self.rect = rect
         self.model = model
         self.max_len = max_len
@@ -116,14 +102,7 @@ class TextInputField:
                 self._insert(str(i))
                 return
 
-        mapping = [
-            (Keys.KEY_PERIOD, "."),
-            (Keys.KEY_COLON, ":"),
-            (Keys.KEY_SLASH, "/"),
-            (Keys.KEY_MINUS, "-"),
-            (Keys.KEY_SPACE, " "),
-            (Keys.KEY_APOSTROPHE, "@" if shift else "'"),
-        ]
+        mapping = [ (Keys.KEY_PERIOD, "."), (Keys.KEY_COLON, ":"), (Keys.KEY_SLASH, "/"), (Keys.KEY_MINUS, "-"), (Keys.KEY_SPACE, " "), (Keys.KEY_APOSTROPHE, "@" if shift else "'")]
         for key, ch in mapping:
             if self.keys.btnp(key):
                 self._insert(ch)

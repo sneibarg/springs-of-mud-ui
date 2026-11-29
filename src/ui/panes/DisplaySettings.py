@@ -5,6 +5,7 @@ from component.geometry.Rect import Rect
 from component.modal.Dropdown import Dropdown
 from component.modal.ModalFrame import ModalFrame
 from component.render.TextField import TextField
+from ui.layout.DisplayPreferences import DisplayPreferences
 
 import json
 import os
@@ -17,6 +18,7 @@ class DisplaySettings:
         self.width = width
         self.height = height
         self.visible = False
+        self._last_ctx = None
 
         self.message_dialog = message_dialog
         self.mud_client_ui = mud_client_ui
@@ -138,19 +140,11 @@ class DisplaySettings:
     def _save_settings(self) -> None:
         try:
             self._sync_from_widgets()
-            settings = {
-                "chars_per_line": int(self.chars_per_line),
-                "visible_lines": int(self.visible_lines),
-                "font_scale": int(self.font_scale),
-                "line_spacing": int(self.line_spacing),
-                "window_height": int(self.window_height),
-                "scroll_buffer": int(self.scroll_buffer),
-                "game_pane_width": int(self.game_pane_width),
-                "text_pane_width": int(self.text_pane_width),
-                "font_name": self.font_name,
-            }
+            settings = { "chars_per_line": int(self.chars_per_line), "visible_lines": int(self.visible_lines), "font_scale": int(self.font_scale), "line_spacing": int(self.line_spacing), "window_height": int(self.window_height), "scroll_buffer": int(self.scroll_buffer), "game_pane_width": int(self.game_pane_width), "text_pane_width": int(self.text_pane_width), "font_name": self.font_name}
 
             p = self._get_settings_path()
+            preferences = self.mud_client_ui.display_preferences if self.mud_client_ui is not None else DisplayPreferences.load(os.path.dirname(os.path.dirname(p)))
+            settings.update(display_mode=preferences.display_mode.value, agent_fraction=preferences.agent_fraction)
             with open(p, "w") as f:
                 json.dump(settings, f, indent=2)
 
@@ -164,17 +158,7 @@ class DisplaySettings:
     def _apply_settings(self) -> None:
         self._sync_from_widgets()
         if self._last_ctx is not None:
-            self._last_ctx.apply_display_settings(
-                int(self.chars_per_line),
-                int(self.visible_lines),
-                int(self.font_scale),
-                int(self.line_spacing),
-                int(self.window_height),
-                int(self.scroll_buffer),
-                int(self.game_pane_width),
-                int(self.text_pane_width),
-                self.font_name,
-            )
+            self._last_ctx.apply_display_settings( int(self.chars_per_line), int(self.visible_lines), int(self.font_scale), int(self.line_spacing), int(self.window_height), int(self.scroll_buffer), int(self.game_pane_width), int(self.text_pane_width), self.font_name)
         self._set_status("Settings applied (restart for full effect)", 11)
 
     def _reset_settings(self) -> None:

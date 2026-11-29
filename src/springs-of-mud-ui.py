@@ -29,25 +29,11 @@ For more information, visit: https://github.com/yourusername/springs-of-mud-ui
         """
     )
 
-    parser.add_argument(
-        "-i", "--install-dir",
-        type=str,
-        metavar="PATH",
-        required=True,
-        help="Installation directory for the MUD client (required)"
-    )
+    parser.add_argument( "-i", "--install-dir", type=str, metavar="PATH", required=True, help="Installation directory for the MUD client (required)" )
 
-    parser.add_argument(
-        "-v", "--verbose",
-        action="store_true",
-        help="Enable verbose logging"
-    )
+    parser.add_argument( "-v", "--verbose", action="store_true", help="Enable verbose logging" )
 
-    parser.add_argument(
-        "--version",
-        action="version",
-        version="%(prog)s 0.1.0"
-    )
+    parser.add_argument( "--version", action="version", version="%(prog)s 0.1.0" )
 
     return parser.parse_args()
 
@@ -118,6 +104,8 @@ def main():
 
     try:
         ui = MudClientUI(install_dir=str(install_dir), verbose=args.verbose)
+        if ui.shutdown.exit_code:
+            sys.exit(ui.shutdown.exit_code)
     except KeyboardInterrupt:
         print("\nShutting down gracefully...")
         sys.exit(0)

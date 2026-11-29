@@ -37,6 +37,7 @@ class MenuBar:
         return menu
 
     def update(self, ctx) -> None:
+        self._layout_labels()
         mx, my = ctx.input.mx, ctx.input.my
         click = getattr(ctx.input, "click", False)  # prefer ctx.input.click in InputState
 
@@ -49,17 +50,12 @@ class MenuBar:
         self._update_hover(mx, my)
 
     def draw(self, ctx) -> None:
+        self._layout_labels()
         bar = self._bar_rect()
         self.renderer.draw_bar(ctx, bar=bar)
 
         for menu in self.menus:
-            self.renderer.draw_label(
-                ctx,
-                menu=menu,
-                bar_y=self.y,
-                bar_h=self.height,
-                active=(self.active_menu == menu),
-            )
+            self.renderer.draw_label( ctx, menu=menu, bar_y=self.y, bar_h=self.height, active=(self.active_menu == menu))
 
         if self._has_open_menu():
             self.renderer.draw_dropdown(ctx, menu=self.active_menu, hovered_idx=self.hovered_item_idx)
@@ -110,7 +106,7 @@ class MenuBar:
         if 0 <= idx < len(menu.items):
             item = menu.items[idx]
             self._close_all()
-            if item.action:
+            if item.action and item.enabled:
                 item.action()
         else:
             self._close_all()
@@ -152,3 +148,13 @@ class MenuBar:
 
     def _has_open_menu(self) -> bool:
         return self.active_menu is not None and self.active_menu.is_open
+
+    def blocks_terminal_input(self, ctx) -> bool:
+        return self._has_open_menu() or (ctx.input.click and self._bar_rect().contains(ctx.input.mx, ctx.input.my))
+
+    def _layout_labels(self) -> None:
+        x = self.x + 2
+        for menu in self.menus:
+            menu.x = x
+            menu.width = self.renderer.label_width(menu.label)
+            x += menu.width + 4
