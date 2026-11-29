@@ -101,8 +101,6 @@ def setup_install_dir(install_dir: str, verbose: bool = False) -> Path:
 def main():
     """Main entry point for the application."""
     args = parse_arguments()
-
-    # Setup installation directory and create resources folder
     install_dir = setup_install_dir(args.install_dir, verbose=args.verbose)
 
     if args.verbose:
@@ -118,12 +116,8 @@ def main():
         print("Make sure all dependencies are installed (pyxel, etc.)", file=sys.stderr)
         sys.exit(1)
 
-    # TODO: Pass install_dir to MudClientUI when it's updated to accept it
-    # For now, we'll store it and make it available for future use
     try:
-        # You can pass install_dir to MudClientUI constructor once it's updated
-        # ui = MudClientUI()
-        ui = MudClientUI(install_dir=install_dir, verbose=args.verbose)
+        ui = MudClientUI(install_dir=str(install_dir), verbose=args.verbose)
     except KeyboardInterrupt:
         print("\nShutting down gracefully...")
         sys.exit(0)

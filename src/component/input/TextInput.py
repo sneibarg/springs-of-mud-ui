@@ -180,7 +180,7 @@ class TextInput:
             return
 
         # Normalize paste for a single-line command clipboard:
-        txt = txt.replace("\r\n", "\n").replace("\r", "\n")
+        # txt = txt.replace("\r\n", "\n").replace("\r", "\n")
         txt = txt.split("\n", 1)[0]  # keep first line only
 
         # Optional: you can filter to ASCII if you want strict 8-bit style

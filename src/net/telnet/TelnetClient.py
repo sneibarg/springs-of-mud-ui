@@ -48,6 +48,7 @@ class TelnetClient:
         self._in_lines: "Queue[str]" = Queue()
         self._out_lock = threading.Lock()
         self._text_buf = bytearray()
+        self._last_text_was_cr = False
         self._iac_state = 0  # 0=none, 1=got IAC, 2=got IAC+cmd, 3=in SB
         self._iac_cmd = 0
         self._sb_opt = 0
@@ -130,6 +131,8 @@ class TelnetClient:
         except OSError as e:
             self._status(f"Socket error: {e}")
         finally:
+            if self._text_buf:
+                self._emit_buffered_line()
             # ensure we flip state even if remote closed
             try:
                 s.close()
@@ -145,7 +148,7 @@ class TelnetClient:
                 if b == IAC:
                     self._iac_state = 1
                 else:
-                    self._text_buf.append(b)
+                    self._push_text_byte(b)
                 continue
 
             if self._iac_state == 1:
@@ -191,24 +194,26 @@ class TelnetClient:
                     self._sb_buf.append(b)
                     self._iac_state = 3
 
-        self._flush_text_lines()
-
-    def _flush_text_lines(self) -> None:
-        if not self._text_buf:
+    def _push_text_byte(self, b: int) -> None:
+        if b == 13:
+            self._emit_buffered_line()
+            self._last_text_was_cr = True
             return
 
-        txt = self._text_buf.decode("utf-8", errors="replace")
-        txt = txt.replace("\r\n", "\n").replace("\r", "\n")
-        parts = txt.split("\n")
-        complete = parts[:-1]
-        tail = parts[-1]
+        if b == 10:
+            if self._last_text_was_cr:
+                self._last_text_was_cr = False
+                return
+            self._emit_buffered_line()
+            return
 
-        for line in complete:
-            self._in_lines.put(line)
+        self._last_text_was_cr = False
+        self._text_buf.append(b)
 
+    def _emit_buffered_line(self) -> None:
+        line = self._text_buf.decode("utf-8", errors="replace")
+        self._in_lines.put(line)
         self._text_buf.clear()
-        if tail:
-            self._text_buf.extend(tail.encode("utf-8", errors="replace"))
 
     def _send_iac(self, cmd: int, opt: int) -> None:
         if not self._sock:

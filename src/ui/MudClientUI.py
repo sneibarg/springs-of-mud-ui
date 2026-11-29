@@ -9,6 +9,7 @@ from engine import MudClientApp
 from net.telnet import TelnetClient, TelnetConfig
 from net.rest import AuthResponse
 from domain import CharacterCreation, PlayerCharacter
+from component.render.TextLayout import split_terminal_lines, wrap_visual_line
 from ui.layout import Layout
 from ui.panes import ConnectionSettings, DisplaySettings
 
@@ -166,11 +167,11 @@ class MudClientUI:
 
     def log(self, msg: str) -> None:
         chars_per_line = self.chars_per_line
-        for line in msg.splitlines() or [""]:
-            while len(line) > chars_per_line:
-                self.scrollback.append(line[:chars_per_line])
-                line = line[chars_per_line:]
-            self.scrollback.append(line)
+        text = "" if msg is None else str(msg)
+
+        for line in split_terminal_lines(text):
+            for wrapped_line in wrap_visual_line(line, chars_per_line):
+                self.scrollback.append(wrapped_line)
 
     def handle_command(self, cmd: str) -> None:
         self.log(f"{cmd}")

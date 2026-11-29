@@ -2,6 +2,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterable, Sequence
 from component.geometry.Rect import Rect
+from component.render.TextLayout import expand_tabs
 
 
 @dataclass(frozen=True)
@@ -27,14 +28,15 @@ class TextField:
     def draw_text(self, ctx, *, x: int, y: int, text: str, col: int | None = None, scale: int | None = None) -> None:
         c = self.s.col if col is None else col
         sc = self.s.scale if scale is None else scale
+        rendered_text = expand_tabs(text)
 
         if sc <= 1:
-            ctx.gfx.text(x, y, text, c)
+            ctx.gfx.text(x, y, rendered_text, c)
             return
 
         for dx in range(sc):
             for dy in range(sc):
-                ctx.gfx.text(x + dx, y + dy, text, c)
+                ctx.gfx.text(x + dx, y + dy, rendered_text, c)
 
     def draw_lines(
         self,
@@ -53,14 +55,15 @@ class TextField:
         yy = y
         if sc <= 1:
             for line in lines:
-                ctx.gfx.text(x, yy, line, c)
+                ctx.gfx.text(x, yy, expand_tabs(line), c)
                 yy += line_h
             return
 
         for line in lines:
+            rendered_line = expand_tabs(line)
             for dx in range(sc):
                 for dy in range(sc):
-                    ctx.gfx.text(x + dx, yy + dy, line, c)
+                    ctx.gfx.text(x + dx, yy + dy, rendered_line, c)
             yy += line_h * sc
 
     def max_chars_in_width(self, *, w_px: int) -> int:
