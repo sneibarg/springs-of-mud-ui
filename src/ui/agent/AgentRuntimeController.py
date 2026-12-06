@@ -27,6 +27,10 @@ class AgentRuntimeController:
         self._pending = {}
         self._stopping = False
         self._dropped_events = 0
+        self._agents_endpoint = None
+        self._km_base_url = None
+        self.auth_base_url = None
+        self.connections_path = None
         self.generation = 0
         self.status = None
         self.result = None
@@ -49,6 +53,10 @@ class AgentRuntimeController:
         config = settings.to_config(install_dir, config_factory=self._config_factory)
         factory = self._runtime_factory if self._runtime_factory is not None else load_agent_api().AgentRuntime
         runtime = factory(settings.agent_name, config)
+        self._agents_endpoint = settings.api_base_url.rstrip("/") + getattr(config, "agents_path", "/api/v1/agents")
+        self._km_base_url = settings.km_base_url.rstrip("/")
+        self.auth_base_url = settings.auth_base_url
+        self.connections_path = getattr(config, "connections_path", settings.connections_path)
         self.generation += 1
         self._runtime = runtime
         self._readiness = None
@@ -103,9 +111,16 @@ class AgentRuntimeController:
                 if isinstance(error, CancelledError):
                     updates.append(self._update("startup_cancelled", "Agent startup was cancelled.", code="cancelled"))
                 elif error is not None:
-                    updates.append(self._update("startup_failed", f"Agent startup failed ({type(error).__name__}).", code="startup_failed"))
+                    message = f"Agent startup failed ({type(error).__name__})."
+                    if type(error).__name__ == "AgentStoreError":
+                        message += f" Could not load agent details from {self._agents_endpoint}. Check Agent -> Settings -> Services -> Content API URL and service availability. Human connect does not change agent endpoints."
+                    elif type(error).__name__ == "KmError":
+                        message += f" KM player initialization failed using {self._km_base_url}. Check Agent -> Settings -> Services -> Knowledge Machine URL. The runtime should create a missing player automatically."
+                        if str(error).endswith("exists but is not a Som-Agentic-Player"):
+                            message += " The runtime rejected the existing instance type before attempting creation; first-time KM placeholders require compatible runtime initialization."
+                    updates.append(self._update("startup_failed", message, code="startup_failed"))
                 else:
-                    updates.append(self._update("startup_ready", "Agent runtime is ready; check login status before playing."))
+                    updates.append(self._update("startup_ready", "Agent runtime is ready and idle. In the agent pane, run agent-connect or connect <profile>, wait for the authenticated-account reply, then logon <character> and play."))
         self.status = self._runtime.status()
         dropped = self.status.dropped_events
         if dropped > self._dropped_events:

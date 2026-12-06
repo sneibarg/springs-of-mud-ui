@@ -38,17 +38,7 @@ class TextField:
             for dy in range(sc):
                 ctx.gfx.text(x + dx, y + dy, rendered_text, c)
 
-    def draw_lines(
-        self,
-        ctx,
-        *,
-        x: int,
-        y: int,
-        lines: Sequence[str] | Iterable[str],
-        line_h: int,
-        col: int | None = None,
-        scale: int | None = None,
-    ) -> None:
+    def draw_lines( self, ctx, *, x: int, y: int, lines: Sequence[str] | Iterable[str], line_h: int, col: int | None = None, scale: int | None = None ) -> None:
         c = self.s.col if col is None else col
         sc = self.s.scale if scale is None else scale
 
@@ -73,29 +63,7 @@ class TextField:
         view_start = 0 if cursor < max_chars else (cursor - max_chars + 1)
         return view_start, buf[view_start : view_start + max_chars]
 
-    def draw_input(
-        self,
-        ctx,
-        *,
-        rect: Rect,
-        pad: int,
-        prompt: str,
-        input_buf: str,
-        input_cursor: int,
-        blink_on: bool,
-        has_selection: bool,
-        selection_start: int | None,
-        selection_end: int | None,
-        prompt_col: int = 7,
-        text_col: int = 7,
-        selection_col: int = 12,
-        caret_col: int = 7,
-        text_y_offset: int = 5,
-        selection_h: int = 5,
-        caret_y_offset: int = 12,
-        caret_w: int = 3,
-        caret_h: int = 1,
-    ) -> tuple[int, str]:
+    def draw_input( self, ctx, *, rect: Rect, pad: int, prompt: str, input_buf: str, input_cursor: int, blink_on: bool, has_selection: bool, selection_start: int | None, selection_end: int | None, prompt_col: int = 7, text_col: int = 7, selection_col: int = 12, caret_col: int = 7, text_y_offset: int = 5, selection_h: int = 5, caret_y_offset: int = 12, caret_w: int = 3, caret_h: int = 1 ) -> tuple[int, str]:
         prompt_w_px = len(prompt) * self.s.char_w
         input_box_w_px = rect.w - (pad * 2) - prompt_w_px
         max_visible = self.max_chars_in_width(w_px=input_box_w_px)

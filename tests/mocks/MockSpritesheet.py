@@ -42,13 +42,7 @@ class MockSpritesheet(SpriteSheet):
         """
         key = (x, y, w, h, duration)
         if key not in self._frames:
-            self._frames[key] = Frame(
-                sprite_x=x,
-                sprite_y=y,
-                width=w,
-                height=h,
-                duration=duration
-            )
+            self._frames[key] = Frame( sprite_x=x, sprite_y=y, width=w, height=h, duration=duration )
         return self._frames[key]
 
     def draw_frame(self, ctx, frame: Frame, x: int, y: int) -> None:
@@ -61,17 +55,7 @@ class MockSpritesheet(SpriteSheet):
             x: Screen X position
             y: Screen Y position
         """
-        self.draw_calls.append(('draw_frame', {
-            'frame': frame,
-            'x': x,
-            'y': y,
-            'sprite_x': frame.sprite_x,
-            'sprite_y': frame.sprite_y,
-            'width': frame.width,
-            'height': frame.height,
-            'flip_h': frame.flip_h,
-            'flip_v': frame.flip_v
-        }))
+        self.draw_calls.append(('draw_frame', { 'frame': frame, 'x': x, 'y': y, 'sprite_x': frame.sprite_x, 'sprite_y': frame.sprite_y, 'width': frame.width, 'height': frame.height, 'flip_h': frame.flip_h, 'flip_v': frame.flip_v }))
 
     def clear_calls(self) -> None:
         """Clear recorded draw calls."""
@@ -94,16 +78,10 @@ class MockSpritesheet(SpriteSheet):
             AssertionError: If frame was not drawn as expected
         """
         for call_type, call_data in self.draw_calls:
-            if (call_type == 'draw_frame' and
-                call_data['frame'] == frame and
-                call_data['x'] == x and
-                call_data['y'] == y):
+            if (call_type == 'draw_frame' and call_data['frame'] == frame and call_data['x'] == x and call_data['y'] == y):
                 return
 
-        raise AssertionError(
-            f"Frame not found: expected {frame} at ({x}, {y}), "
-            f"got {len(self.draw_calls)} draw calls"
-        )
+        raise AssertionError( f"Frame not found: expected {frame} at ({x}, {y}), " f"got {len(self.draw_calls)} draw calls" )
 
     def get_last_draw(self) -> dict | None:
         """
@@ -131,14 +109,8 @@ class MockSpritesheet(SpriteSheet):
         frame_width = self.width // count
 
         for i in range(count):
-            frame = Frame(
-                sprite_x=i * frame_width,
-                sprite_y=0,
-                width=frame_width,
-                height=32,  # Standard test height
-                duration=duration,
-                metadata={'index': i, 'test': True}
-            )
+            # Standard test height
+            frame = Frame( sprite_x=i * frame_width, sprite_y=0, width=frame_width, height=32, duration=duration, metadata={'index': i, 'test': True} )
             frames.append(frame)
 
         return frames

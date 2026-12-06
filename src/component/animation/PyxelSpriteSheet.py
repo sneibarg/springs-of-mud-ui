@@ -39,13 +39,7 @@ class PyxelSpriteSheet(SpriteSheet):
         Returns:
             Frame object with specified bounds
         """
-        return Frame(
-            sprite_x=x,
-            sprite_y=y,
-            width=w,
-            height=h,
-            duration=duration
-        )
+        return Frame( sprite_x=x, sprite_y=y, width=w, height=h, duration=duration )
 
     def draw_frame(self, ctx, frame: Frame, x: int, y: int) -> None:
         """
@@ -68,13 +62,4 @@ class PyxelSpriteSheet(SpriteSheet):
         draw_width = frame.width * (-1 if frame.flip_h else 1)
         draw_height = frame.height * (-1 if frame.flip_v else 1)
 
-        pyxel.blt(
-            draw_x,
-            draw_y,
-            self.image_bank,
-            frame.sprite_x,
-            frame.sprite_y,
-            draw_width,
-            draw_height,
-            colkey=self.color_key
-        )
+        pyxel.blt( draw_x, draw_y, self.image_bank, frame.sprite_x, frame.sprite_y, draw_width, draw_height, colkey=self.color_key )

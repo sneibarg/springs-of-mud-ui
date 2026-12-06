@@ -56,12 +56,7 @@ class Tile:
             New Tile with merged metadata
         """
         new_metadata = {**self.metadata, **kwargs}
-        return Tile(
-            tile_id=self.tile_id,
-            animation=self.animation,
-            collision=self.collision,
-            metadata=new_metadata
-        )
+        return Tile( tile_id=self.tile_id, animation=self.animation, collision=self.collision, metadata=new_metadata )
 
     def with_collision(self, collision: bool) -> 'Tile':
         """
@@ -73,9 +68,4 @@ class Tile:
         Returns:
             New Tile with updated collision
         """
-        return Tile(
-            tile_id=self.tile_id,
-            animation=self.animation,
-            collision=collision,
-            metadata=self.metadata
-        )
+        return Tile( tile_id=self.tile_id, animation=self.animation, collision=collision, metadata=self.metadata )

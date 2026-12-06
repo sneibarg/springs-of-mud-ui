@@ -5,13 +5,7 @@ from component.render.FieldRenderer import FieldRenderer, default_field_renderer
 
 
 class Dropdown:
-    def __init__(
-        self,
-        rect: Rect,
-        options: List[str],
-        value: str,
-        renderer: FieldRenderer | None = None,
-    ):
+    def __init__( self, rect: Rect, options: List[str], value: str, renderer: FieldRenderer | None = None ):
         self.rect = rect
         self.options = options
         self.value = value

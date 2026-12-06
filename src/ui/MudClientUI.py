@@ -1,5 +1,6 @@
 from __future__ import annotations
 from collections import deque
+from dataclasses import replace
 from component.input import TextInput
 from component.menu import MenuBar
 from component.modal.MessageDialog import MessageDialog
@@ -11,6 +12,7 @@ from component.geometry.Rect import Rect
 from engine import MudClientApp
 from net.telnet import TelnetClient, TelnetConfig
 from net.rest import AuthResponse
+from net.rest.CharacterClient import CharacterClient
 from domain import CharacterCreation, PlayerCharacter
 from ui.layout import Layout
 from ui.layout.DisplayMode import DisplayMode
@@ -24,7 +26,7 @@ from ui.panes import ConnectionSettings, DisplaySettings
 
 import time
 import json
-import requests
+from requests import HTTPError
 from queue import Queue, Empty
 from urllib.parse import urlparse
 
@@ -51,6 +53,7 @@ class MudClientUI:
         self._agent_settings_in_use = None
         self._status_messages = Queue()
         self.agent_controller = AgentRuntimeController()
+        self._character_client: CharacterClient | None = None
         self._character_creation: CharacterCreation | None = None
         self.text_font_name = None
         self.layout = Layout()
@@ -205,7 +208,7 @@ class MudClientUI:
                 raise AgentIntegrationError("client_closing", "The client is closing.")
             if self.layout.mode != DisplayMode.HUMAN_AGENT:
                 self.set_display_mode(DisplayMode.HUMAN_AGENT)
-            settings = self.agent_settings.settings
+            settings = replace(self.agent_settings.settings, connections_path=self.connection_settings.connections_path)
             self.agent_controller.start(settings, self.install_dir)
             self._agent_settings_in_use = settings
             self._agent_character_name = None
@@ -274,15 +277,24 @@ class MudClientUI:
         self._api_base_url = self._build_api_base_url( server_url=connection_info.get("server_url", self._api_base_url), api_port=connection_info.get("api_port"))
         self._close_human_connection()
         self._human_character_name = None
-        self._character_creation = CharacterCreation(api_base_url=self._api_base_url, account_id=self._auth_data.id)
-        self._refresh_player_character_list()
-
+        self._character_client = CharacterClient(self._api_base_url, auth_client=self.connection_settings.auth_client)
         self.log(f"Authenticated as {self._auth_data.firstName} {self._auth_data.lastName}")
+        if self._prepare_character_creation():
+            self._refresh_player_character_list()
         self.log(f"Telnet server: {self._telnet_host}:{self._telnet_port}")
         self.log(f"Loaded {len(self._auth_data.playerCharacterList)} character(s)")
-        self.log("Type 'list' to see your characters, then 'logon <name>' to play")
+        self.log("Type 'ui-list' to see your characters, then 'logon <name>' to play")
         self.log("Use 'create-char help' for ROM-style character creation commands.")
         self.log(f"Create-character API base: {self._api_base_url}")
+
+    def _prepare_character_creation(self) -> bool:
+        self._character_creation = None
+        try:
+            self._character_creation = CharacterCreation(fetch_json=self._character_client.fetch_content, account_id=self._auth_data.id)
+        except Exception as error:
+            self.log(f"Character creation data could not load from {self._api_base_url} ({type(error).__name__}). Authentication succeeded; ui-list and logon remain available for existing characters.")
+            return False
+        return True
 
     @staticmethod
     def _build_api_base_url(server_url: str, api_port) -> str:
@@ -367,7 +379,7 @@ class MudClientUI:
 
         verb = parts[0].lower()
         if verb == "ui-help":
-            self.log("Commands: ui-help, list-connections, connect <name>, list, logon <name>, create-char <...>, close-ui")
+            self.log("Commands: ui-help, list-connections, connect <name>, ui-list, logon <name>, create-char <...>, close-ui")
             self.log("Use Settings -> Connections to authenticate first")
             self.log("Display selects graphics, human text, or human + agent. Agent* means the agent is still running, even when hidden.")
             return
@@ -414,7 +426,7 @@ class MudClientUI:
                     break
 
             if not selected_char:
-                self.log(f"Character '{char_name}' not found. Use 'list' to see available characters.")
+                self.log(f"Character '{char_name}' not found. Use 'ui-list' to see available characters.")
                 return
 
             try:
@@ -485,7 +497,9 @@ class MudClientUI:
             self.log("Please authenticate first via Settings -> Connections")
             return
         if not self._character_creation:
-            self._character_creation = CharacterCreation(api_base_url=self._api_base_url, account_id=self._auth_data.id)
+            self._character_client = CharacterClient(self._api_base_url, auth_client=self.connection_settings.auth_client)
+            if not self._prepare_character_creation():
+                return
 
         action = args[0].lower() if args else "help"
         if action == "help":
@@ -518,41 +532,17 @@ class MudClientUI:
             return
         self._create_char_help()
 
-    def _api_url(self, endpoint: str) -> str:
-        base = self._api_base_url.rstrip("/")
-        api = self.API_VERSION.strip("/")
-        suffix = endpoint.strip("/")
-        return f"{base}/{api}/{suffix}"
-
-    def _fetch_json(self, endpoint: str):
-        headers = {}
-        if hasattr(self, "connection_settings") and self.connection_settings is not None:
-            headers = self.connection_settings.auth_client.get_auth_headers()
-        response = requests.get(self._api_url(endpoint), headers=headers, timeout=10)
-        response.raise_for_status()
-        return response.json()
-
-    def _post_json(self, endpoint: str, payload_json: str):
-        headers = {"Content-Type": "application/json"}
-        if hasattr(self, "connection_settings") and self.connection_settings is not None:
-            headers.update(self.connection_settings.auth_client.get_auth_headers())
-        response = requests.post(self._api_url(endpoint), headers=headers, data=payload_json, timeout=10)
-        response.raise_for_status()
-        if response.content:
-            return response.json()
-        return None
-
     def _submit_character_payload(self, payload: PlayerCharacter | dict) -> None:
         payload_json = payload.to_json() if isinstance(payload, PlayerCharacter) else json.dumps(payload)
         try:
-            result = self._post_json(self.ENDPOINTS["characters"], payload_json)
+            result = self._character_client.post_json(self.ENDPOINTS["characters"], payload_json)
             self._refresh_player_character_list()
             self.log("Character creation request submitted.")
             if isinstance(result, dict):
                 name = result.get("name", payload.name if isinstance(payload, PlayerCharacter) else payload.get("name", ""))
                 self.log(f"Created character: {name}")
-            self.log("Use 'list' after reconnect/auth refresh if your new character is not yet shown.")
-        except requests.HTTPError as e:
+            self.log("Use 'ui-list' after reconnect/auth refresh if your new character is not yet shown.")
+        except HTTPError as e:
             response = getattr(e, "response", None)
             status_code = getattr(response, "status_code", None)
             if isinstance(status_code, int) and status_code >= 400:
@@ -571,7 +561,7 @@ class MudClientUI:
         if not self._auth_data:
             return
         try:
-            characters = self._fetch_json(f"/characters/account/{self._auth_data.id}")
+            characters = self._character_client.fetch_json(f"/characters/account/{self._auth_data.id}")
             if isinstance(characters, list):
                 self._auth_data.playerCharacterList = [ PlayerCharacter.from_dict(character, from_camel_case=True) for character in characters if isinstance(character, dict) ]
         except Exception as e:
@@ -689,4 +679,4 @@ class MudClientUI:
 
         self.display_settings = DisplaySettings(pane_x, display_pane_y, pane_width, display_pane_height, self.message_dialog, self, install_dir=self.install_dir)
         agent_width, agent_height = min(360, self.layout.w - 20), min(320, self.layout.h - 20)
-        self.agent_settings = AgentSettingsPane((self.layout.w - agent_width) // 2, max(10, (self.layout.h - agent_height) // 2), agent_width, agent_height, install_dir=self.install_dir)
+        self.agent_settings = AgentSettingsPane((self.layout.w - agent_width) // 2, max(10, (self.layout.h - agent_height) // 2), agent_width, agent_height, install_dir=self.install_dir, shared_connections_path=self.connection_settings.connections_path)

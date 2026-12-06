@@ -1,0 +1,1 @@
+from tests.cases.TestCharacterClient import TestCharacterClient

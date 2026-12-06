@@ -99,9 +99,7 @@ class MockGraphics:
         """Assert that a method was called with specific arguments."""
         matching_calls = [call for call in self.calls if call[0] == method_name and call[1] == args]
         if not matching_calls:
-            raise AssertionError(
-                f"Expected call to {method_name}{args}, but not found in {self.get_calls(method_name)}"
-            )
+            raise AssertionError( f"Expected call to {method_name}{args}, but not found in {self.get_calls(method_name)}" )
 
     def assert_rect_drawn(self, x: int, y: int, w: int, h: int, col: int) -> None:
         """Assert that a rectangle was drawn with specific parameters."""

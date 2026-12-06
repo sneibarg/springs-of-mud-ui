@@ -284,3 +284,5 @@ See `tests/test_example.py` for complete examples of:
 - Using protocols
 
 See `ARCHITECTURE_IMPROVEMENTS.md` for architectural details and best practices.
+
+Concrete window initialization lives in `src/engine/PyxelWindow.py`. `Window` and `MouseSource` remain protocols; `PyxelMouseSource` is a separately filed input adapter, like `PyxelKeySource`. Clipboard protocols and adapters live in `component/input/clipboard`. Geometry `Drawable` and modal `Overlay` each have their own module.

@@ -1,7 +1,7 @@
 from __future__ import annotations
 from collections import deque
 from typing import Optional
-from clipboard.Clipboard import Clipboard, default_clipboard
+from component.input.clipboard.Clipboard import Clipboard, default_clipboard
 import component.input.Keys as Keys
 
 from component.input.KeySource import KeySource

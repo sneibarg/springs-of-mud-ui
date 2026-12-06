@@ -20,7 +20,7 @@ class AgentSettings:
     telnet_port: int = 6969
     km_base_url: str = "http://localhost:9081"
     ollama_base_url: str = "http://localhost:9081"
-    connections_path: str | None = None
+    connections_path: str | None = "resources/connections.json"
     checkpoint_directory: str | None = None
 
     def validate(self) -> None:

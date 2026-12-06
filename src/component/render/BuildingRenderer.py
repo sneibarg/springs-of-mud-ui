@@ -67,10 +67,10 @@ class BuildingRenderer(Renderable):
         right_x = x0 + w
         right_y = y0
 
-        ctx.tri(apex_x, apex_y, left_x, left_y, right_x, right_y, self.s.roof_col)
-        ctx.line(apex_x, apex_y, left_x, left_y, self.s.roof_border_col)
-        ctx.line(apex_x, apex_y, right_x, right_y, self.s.roof_border_col)
-        ctx.line(left_x, left_y, right_x, right_y, self.s.roof_border_col)
+        ctx.gfx.tri(apex_x, apex_y, left_x, left_y, right_x, right_y, self.s.roof_col)
+        ctx.gfx.line(apex_x, apex_y, left_x, left_y, self.s.roof_border_col)
+        ctx.gfx.line(apex_x, apex_y, right_x, right_y, self.s.roof_border_col)
+        ctx.gfx.line(left_x, left_y, right_x, right_y, self.s.roof_border_col)
 
     def _draw_door(self, ctx, b: Building) -> None:
         dw = max(3, b.door_w)
@@ -82,7 +82,7 @@ class BuildingRenderer(Renderable):
         door.fill(ctx, self.s.door_col)
         door.border(ctx, self.s.door_border_col)
 
-        ctx.pset(dx + dw - 2, dy + dh // 2, self.s.knob_col)  # doorknob
+        ctx.gfx.pset(dx + dw - 2, dy + dh // 2, self.s.knob_col)  # doorknob
 
     def _draw_windows(self, ctx, b: Building) -> None:
         ww = max(2, b.window_w)
@@ -120,8 +120,8 @@ class BuildingRenderer(Renderable):
                 win.border(ctx, self.s.window_border_col)
 
                 # pane split
-                ctx.line(x + ww // 2, y, x + ww // 2, y + wh - 1, self.s.window_border_col)
-                ctx.line(x, y + wh // 2, x + ww - 1, y + wh // 2, self.s.window_border_col)
+                ctx.gfx.line(x + ww // 2, y, x + ww // 2, y + wh - 1, self.s.window_border_col)
+                ctx.gfx.line(x, y + wh // 2, x + ww - 1, y + wh // 2, self.s.window_border_col)
 
     @staticmethod
     def _window_x_positions(*, left: int, span_w: int, ww: int, cols: int) -> list[int]:

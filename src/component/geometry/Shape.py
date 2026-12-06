@@ -56,10 +56,10 @@ class Shape(ABC):
         x1, y1, w1, h1 = self.bounds()
         x2, y2, w2, h2 = other.bounds()
 
-        return not (x1 + w1 < x2 or  # self is left of other
-                   x2 + w2 < x1 or  # self is right of other
-                   y1 + h1 < y2 or  # self is above other
-                   y2 + h2 < y1)    # self is below other
+        # self is left of other
+        # self is right of other
+        # self is above other
+        return not (x1 + w1 < x2 or x2 + w2 < x1 or y1 + h1 < y2 or y2 + h2 < y1)    # self is below other
 
     def center(self) -> tuple[int, int]:
         """
@@ -70,40 +70,3 @@ class Shape(ABC):
         """
         x, y, w, h = self.bounds()
         return x + w // 2, y + h // 2
-
-
-class Drawable(ABC):
-    """
-    Abstract base class for shapes that can be drawn.
-    Subclasses should implement at least one drawing method.
-    """
-
-    def draw(self, ctx, col: int) -> None:
-        """
-        Draw the shape. Default implementation calls fill().
-
-        Args:
-            ctx: Engine context with gfx attribute
-            col: Color to draw with
-        """
-        self.fill(ctx, col)
-
-    def fill(self, ctx, col: int) -> None:
-        """
-        Draw a filled version of the shape.
-
-        Args:
-            ctx: Engine context with gfx attribute
-            col: Color to fill with
-        """
-        raise NotImplementedError(f"{self.__class__.__name__} does not implement fill()")
-
-    def border(self, ctx, col: int) -> None:
-        """
-        Draw only the border/outline of the shape.
-
-        Args:
-            ctx: Engine context with gfx attribute
-            col: Color for the border
-        """
-        raise NotImplementedError(f"{self.__class__.__name__} does not implement border()")

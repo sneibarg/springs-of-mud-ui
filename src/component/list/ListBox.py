@@ -21,16 +21,7 @@ class ListBoxStyle:
 
 
 class ListBox:
-    def __init__(
-        self,
-        box_rect: Rect,
-        items_rect: Rect,
-        *,
-        header: str = "",
-        row_h: int = 12,
-        text: Optional[TextField] = None,
-        style: Optional[ListBoxStyle] = None,
-    ):
+    def __init__( self, box_rect: Rect, items_rect: Rect, *, header: str = "", row_h: int = 12, text: Optional[TextField] = None, style: Optional[ListBoxStyle] = None ):
         self.box = box_rect
         self.items = items_rect
         self.header = header
@@ -76,12 +67,7 @@ class ListBox:
         self.box.fill(ctx, self.s.bg_col)
         self.box.border(ctx, self.s.border_col)
         if self.header:
-            self.tf.draw_text(ctx,
-                x=self.box.x + self.s.text_x_pad,
-                y=self.box.y + self.s.header_y_pad,
-                text=self.header,
-                col=self.s.header_col,
-            )
+            self.tf.draw_text(ctx, x=self.box.x + self.s.text_x_pad, y=self.box.y + self.s.header_y_pad, text=self.header, col=self.s.header_col )
 
         max_chars = max(1, (self.items.w - (self.s.text_x_pad * 2)) // self.tf.s.char_w)
 

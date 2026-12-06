@@ -4,11 +4,13 @@ The UI embeds the public agent runtime behind an optional dependency boundary. I
 
 ## Use the agent console
 
-1. Install the optional package as described below and run `venv/Scripts/python.exe src/springs-of-mud-ui.py --install-dir C:/path/to/client-data`.
-2. Open **Agent → Settings**. Enter the enabled service-defined agent name, authentication/content/game/KM/NLP endpoints, and a saved-connections path. Save. An existing UI connections catalog can contain a separate saved profile for the agent's service-defined account. Blank storage fields disable catalog loading or local checkpoints.
+1. Install the optional package as described below and run `.venv/Scripts/python.exe src/springs-of-mud-ui.py --install-dir C:/path/to/client-data`.
+2. Open **Agent → Settings**. Enter the enabled service-defined agent name, authentication/content/game/KM/NLP endpoints. The Storage tab shows the human pane's shared connections catalog; it cannot select a different file. Save. That UI catalog can contain a separate profile for the agent's service-defined account. A blank checkpoint directory disables local checkpoints.
 3. Choose **Agent → Start Agent**. It opens the agent pane and starts the worker in idle mode. Starting may access the Agents and KM services. It never starts gameplay automatically, including when restoring a saved agent display mode.
-4. In the agent input, run `agent-connect` to select the matching account profile, or `connect <profile-name>` to select a named saved profile. Then use `list`, `logon <configured-character-name>`, and `play`. `idle`, `bootstrap`, `memory`, and `output` retain the runtime CLI meanings. `agent-status` shows lifecycle, mode, login, command ownership, dropped-event count, and pending requests. `ui-help` lists the commands.
+4. In the agent input, run `agent-connect` to select the matching account profile, or `connect <profile-name>` to select a named saved profile. Then use `list`, `logon <configured-character-name>`, and `play`. `explore` queries exploration; `explore on` or `explore cautious` enables cautious exploration, `explore steady` and `explore bold` select those risks, and `explore off` disables it. Exploration starts off and does not change idle/play. `idle`, `bootstrap`, `memory`, and `output` retain the runtime CLI meanings. `agent-status` shows lifecycle, mode, login, command ownership, dropped-event count, and pending requests. `ui-help` lists the commands.
 5. Click an input box or press Tab to choose which terminal receives input. Human gameplay commands stay in the human pane. Unknown agent commands are rejected by the runtime grammar; they are never forwarded to the human session or a shell.
+
+`agent-start` starts the idle worker; it does not authenticate or log on. Enter `connect <profile>` in the agent pane and wait for its completed authenticated-account/character-list reply before `logon`. A `Queued` reply only acknowledges submission, and a successful human-pane connect does not authenticate the agent. The UI passes the same active `<install-dir>/resources/connections.json` used by the human pane as an absolute `AgentConfig.connections_path`; it does not use another checkout's catalog or an independent agent path. The companion authentication change makes the selected profile's `server_url` and credentials authoritative, matching the human pane. Agent Settings → Authentication URL is the fallback for profiles with no URL and for injected authentication. Profile telnet settings still choose the game endpoint. Human help uses `ui-list` for the authenticated character list; bare `list` remains a game command.
 
 The Display menu switches between Human + Graphics, Human Text Only, and Human + Agent. Split selects an agent width of 40%, 50%, or 60%; geometry preserves the initialized canvas and clamps both inputs to usable widths. Mode and split save immediately under the installation directory. Saving ordinary display settings preserves these preferences. Older settings default to graphics and a 50% agent split. The restored mode is applied before engine initialization, without starting the runtime.
 
@@ -20,28 +22,40 @@ The UI drains at most 32 runtime events and four operation completions per frame
 
 ## Environment and installation
 
-Use Python 3.10 or newer for agent integration. The repository's `venv` currently uses Python 3.14; its `.venv` uses Python 3.9 and cannot host the companion package. Choose the interpreter explicitly. The manifests pin the locally observed UI versions and companion metadata version, not a claim that a package is published on a public index.
+`requirements-agent.txt` is the source of the required agent package version. Update its `som-agentic-player==...` pin, install the updated requirements, and restart the UI. `RuntimeDependency.REQUIRED_AGENT_VERSION` reads that file relative to the UI source tree at process startup; it has no separate version to maintain. A missing, unreadable, or invalid pin disables agent startup with a configuration diagnostic.
+
+Use the repository's `.venv/Scripts/python.exe` for agent integration. On December 6, 2026, `.venv` was rebuilt with Python 3.14 and now uses the published `som-agentic-player==0.1.0.dev6`; the old Python 3.9 environment was preserved under the ignored `env.bak` directory. The separate legacy `venv` is not the validated dev6 environment. Python 3.10 or newer is required. The manifests pin the locally observed UI versions and companion metadata version, not a claim that a package is published on a public index.
 
 Install human UI dependencies with:
 
 ```powershell
-venv/Scripts/python.exe -m pip install -r requirements.txt
+.venv/Scripts/python.exe -m pip install --index-url https://pypi.org/simple -r requirements.txt
 ```
 
-The agent library must come from a trusted build of `springs-of-mud-agentic-player` that exposes the API in its `docs/reference/AgentRuntime.md`. Its current distribution name/version is `som-agentic-player==0.1.0`. Obtain its wheel from the companion's build/release workflow, put it in a local wheel directory, then install:
+Agent Settings configure the runtime; saving an agent name does not install the Python package. Install into the same interpreter that launches the UI. The API baseline is the published `som-agentic-player==0.1.0.dev6` from [the internal Python repository](http://dragon:8089/repository/pypi-hosted/). The older local `0.1.0` wheel lacks `explore` and is rejected by the UI's dependency check.
+
+The internal package index is `http://dragon:8089/repository/pypi-hosted/simple/`. Authenticate through your existing external pip configuration or credential setup. Windows does not automatically read `~/.config/pip/pip.conf`; select that file explicitly when that is where your configuration lives:
 
 ```powershell
-venv/Scripts/python.exe -m pip install --find-links C:/path/to/wheels -r requirements-agent.txt
+$env:PIP_CONFIG_FILE = Join-Path $env:USERPROFILE '.config/pip/pip.conf'
+.venv/Scripts/python.exe -m pip install --index-url https://pypi.org/simple -r requirements.txt PyYAML
+.venv/Scripts/python.exe -m pip install --index-url http://dragon:8089/repository/pypi-hosted/simple/ --trusted-host dragon --no-deps som-agentic-player==0.1.0.dev6
+.venv/Scripts/python.exe -m pip check
 ```
 
-For development, an editable installation can replace the wheel, using the same interpreter:
+The first command installs UI/runtime dependencies from the public index; the second obtains only the pinned internal distribution. `pip check` verifies that its declared dependencies are satisfied. The `--no-deps` command assumes the preceding dependency installation succeeded. If your organization provides an approved dependency mirror, substitute its index for the public URL. Keep credentials out of commands saved in this repository. `requirements-agent.txt` records the exact runtime pin and includes the human UI requirements for environments whose configured index serves all dependencies.
+
+This checkout's ignored `.venv/pip.ini` now sets the internal index URL and trusted host without storing credentials. Normal `.venv` pip commands can find the internal distribution without selecting the external config file. That hosted index need not contain public dependencies; use the explicit dependency index above when installing those.
+
+For an offline installation, obtain the dev6 wheel and all dependency wheels from the build/release workflow and install from that directory:
 
 ```powershell
-venv/Scripts/python.exe -m pip install -e ../springs-of-mud-agentic-player
-venv/Scripts/python.exe -m pip install -r requirements-agent.txt
+.venv/Scripts/python.exe -m pip install --no-index --find-links C:/path/to/wheels -r requirements-agent.txt
 ```
 
-An editable install writes package metadata in the companion checkout; use its normal development environment/workflow when that is undesirable. The UI does not add sibling source directories to `sys.path`, copy runtime code, invoke the standalone CLI, or open a local control listener. Importing `ui.agent` or its controller/settings modules does not import `som_agentic_player`, initialize Pyxel, or access services. The optional API loads only when building runtime configuration or starting an agent. Missing packages and Python versions are reported through `AgentIntegrationError` with safe text.
+Restart a running UI after installation. In PyCharm select `.venv/Scripts/python.exe` for the UI run configuration. The UI does not add sibling source directories to `sys.path`, copy runtime code, invoke the standalone CLI, or open a local control listener. Importing `ui.agent` or its controller/settings modules does not import `som_agentic_player`, initialize Pyxel, or access services. The optional API loads only when building runtime configuration or starting an agent. Missing packages, incompatible versions, and Python versions are reported through `AgentIntegrationError` with safe text. The public API is described by the companion's `docs/reference/AgentRuntime.md`; private imports are restricted to the installed-package test's external-startup fixture.
+
+Check the SDK's executable path rather than its display name: the local PyCharm SDK named “Python 3.14 (springs-of-mud-ui)” points to the legacy `venv`, while the project's SDK points to `.venv` under an older display name. The UI run configuration now inherits the project interpreter. Missing-package/version diagnostics include the actual running executable; a version mismatch also shows the installed version. Restart the UI process after changing its interpreter.
 
 `requests` and Pyxel are pinned in `requirements.txt`. PyYAML and the runtime's other dependencies are owned by the companion wheel's metadata. The optional package's Python minimum and these UI pins still need a combined live-service and graphical validation before release.
 
@@ -66,11 +80,15 @@ Example nonsecret configuration:
 }
 ```
 
-URLs for authentication, content, KM, and NLP are separate. URLs with embedded credentials, queries, or fragments are rejected. Optional paths can be absolute or installation-relative; drive-relative paths are invalid. `null` disables a saved catalog or local checkpoint storage. Existing saved connection credentials remain in their existing untracked catalog, never in this configuration. Set the service-defined agent name; account/persona/character remain controlled by the Agents service.
+URLs for authentication, content, KM, and NLP are separate. URLs with embedded credentials, queries, or fragments are rejected. Optional paths can be absolute or installation-relative; drive-relative paths are invalid. `null` disables a saved catalog or local checkpoint storage for direct controller/library configuration. In the graphical UI, the catalog is always supplied from the human connection settings; only local checkpoints can be disabled there. Existing saved connection credentials remain in their existing untracked catalog, never in this configuration. Set the service-defined agent name; account/persona/character remain controlled by the Agents service.
+
+`agent-start` retrieves agent definitions from `<Content API URL>/api/v1/agents` using the agent's saved settings. Human `connect <profile>` configures the human session independently; it does not replace the agent's Content API URL. An `AgentStoreError` startup diagnostic identifies that endpoint and the setting to check, without printing raw server responses or exception details. For a service hosted on another machine, use its host in Agent → Settings → Services rather than leaving the URL on localhost. The document-list response uses the service's `accountName` and `characterName` fields; the installed runtime converts them to its internal names.
+
+Startup also ensures the account/character's KM player situation, creating it on first use and reusing it on later starts. Manual pre-creation should not be required. `KmError` diagnostics identify the configured KM service separately from the content API. Dev6 fixes first-time initialization when KM returns a generic `(Thing)` placeholder instead of `nil` or `()`. It specializes the placeholder as `Som-Agentic-Player`, confirms creation, and reuses existing player state on later starts. Incompatible typed instances remain protected. The installed-package contract test exercises this case without a live KM service.
 
 `settings.to_config(install_dir)` calls the public `AgentConfig.from_mapping` with an explicit absolute base directory. It fixes initial bootstrap and operator listener to disabled, collection fixture path to null, and replacement policy to `N`. It forwards local checkpoint preference independently of KM export. The companion remains the authority for runtime-specific validation. Saving settings works without installing the optional library; canonical runtime validation happens when preparing a start.
 
-`AgentSettingsPane(x, y, width, height, install_dir=...)` is a configuration-only modal using the existing fields, buttons, graphics context, and injectable key source. It needs at least 240 by 180 pixels. Agent, Game, Services, and Storage tabs keep the form within that size. Save validates and persists; Close hides it. It is registered with `UIOverlay` and `ModalGate` so opening, closing, or typing into it cannot also reach terminal input. It has no passwords or runtime-start side effects. Blank storage fields mean disabled; use forward slashes with the existing text input widget.
+`AgentSettingsPane(x, y, width, height, install_dir=...)` is a configuration-only modal using the existing fields, buttons, graphics context, and injectable key source. It needs at least 240 by 180 pixels. Agent, Game, Services, and Storage tabs keep the form within that size. Save validates and persists; Close hides it. It is registered with `UIOverlay` and `ModalGate` so opening, closing, or typing into it cannot also reach terminal input. It has no passwords or runtime-start side effects. The catalog field is read-only when shared by the UI. A blank checkpoint directory disables local checkpoint storage; use forward slashes with the existing text input widget.
 
 ## Controller contract
 
@@ -91,9 +109,17 @@ An app-loop `finally` also requests and joins cleanup if the loop returns, raise
 Tests inject `runtime_factory(agent_name, config)` and `config_factory(mapping, base_directory=...)`, avoiding the optional package and network. To run boundary tests:
 
 ```powershell
-venv/Scripts/python.exe -m unittest tests.test_agent_settings tests.test_agent_runtime_controller tests.test_agent_settings_pane
+.venv/Scripts/python.exe -m unittest tests.test_agent_settings tests.test_agent_runtime_controller tests.test_agent_settings_pane
 ```
 
-An optional package contract test in `tests.test_agent_settings` builds public configuration without starting the runtime when the distribution is installed. These tests do not prove live service connectivity or graphical event-loop behavior.
+Installed-package contract tests in `tests.test_agent_settings` build public configuration and run the real dev6 worker, grammar, exploration control, and results with external session startup replaced. HTTP and socket access are forbidden in that fixture; it verifies all explore forms, typed rejection, structured state, and shutdown without services. These tests do not prove live service connectivity or graphical event-loop behavior.
 
 See [Testing](Testing.md) for complete validation and live-service acceptance checks. The optional installed-package contract check skips when the companion distribution is absent; fake runtimes verify the UI contract without live services.
+
+## Saved-profile authentication release status
+
+The UI catalog-sharing change is implemented locally. The matching companion change (use the profile's `server_url` for authentication) is ready in `springs-of-mud-agentic-player` but requires publication of a build newer than the currently pinned dev6. Dev6 still uses the configured agent authentication URL. After publication, update `requirements-agent.txt` and `RuntimeDependency.REQUIRED_AGENT_VERSION` together, install that build into `.venv`, and restart the UI. No package version is assumed before publication.
+
+Human authentication and content loading are separate outcomes. If character-creation metadata cannot be fetched after a successful login, the UI reports the content API URL and error classification while preserving the authenticated character list. `ui-list` and `logon` for existing characters remain available. Character creation can be retried after the content service recovers; a metadata outage is not reported as an authentication failure.
+
+`agent-status` shows the authentication fallback and catalog captured when the current worker started. Authentication failures repeat that captured fallback. Editing the settings file outside the UI does not update the already loaded settings form or running worker: restart the UI to reload external edits. Changes saved through Agent Settings apply after stopping and starting the agent. A `ConnectionError` is a transport failure; check the captured endpoint before changing credentials.

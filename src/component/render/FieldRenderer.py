@@ -63,16 +63,7 @@ class FieldRenderer:
             return
         Rect(sel_x_px, rect.y + self.s.text_y, sel_w_px, self.s.caret_h).fill(ctx, self.s.selection_col)
 
-    def draw_text_field(
-        self,
-        ctx,
-        rect: Rect,
-        *,
-        label: Optional[str],
-        text: str,
-        active: bool,
-        cursor_pos: int,
-    ) -> None:
+    def draw_text_field( self, ctx, rect: Rect, *, label: Optional[str], text: str, active: bool, cursor_pos: int ) -> None:
         if label:
             self.draw_label(ctx, rect, label)
 
@@ -91,15 +82,7 @@ class FieldRenderer:
         if caret_x < rect.x + rect.w - 2:
             self.draw_caret(ctx, rect, caret_x)
 
-    def draw_dropdown_field(
-        self,
-        ctx,
-        rect: Rect,
-        *,
-        label: Optional[str],
-        value: str,
-        open_: bool,
-    ) -> None:
+    def draw_dropdown_field( self, ctx, rect: Rect, *, label: Optional[str], value: str, open_: bool ) -> None:
         if label:
             self.draw_label(ctx, rect, label)
 
@@ -109,19 +92,7 @@ class FieldRenderer:
         arrow = "^" if open_ else "v"
         ctx.gfx.text(rect.x + rect.w - 8, rect.y + self.s.text_y, arrow, self.s.text_col)
 
-    def draw_dropdown_popup(
-        self,
-        ctx,
-        popup_rect: Rect,
-        *,
-        options: list[str],
-        selected: str,
-        row_h: int,
-        outer_col: int = 1,
-        row_col: int = 2,
-        row_sel_col: int = 3,
-        border_col: int = 7,
-    ) -> None:
+    def draw_dropdown_popup( self, ctx, popup_rect: Rect, *, options: list[str], selected: str, row_h: int, outer_col: int = 1, row_col: int = 2, row_sel_col: int = 3, border_col: int = 7 ) -> None:
         Rect(popup_rect.x - 1, popup_rect.y - 1, popup_rect.w + 2, popup_rect.h + 2).fill(ctx, outer_col)
 
         for i, opt in enumerate(options):
@@ -130,17 +101,7 @@ class FieldRenderer:
             r.border(ctx, border_col)
             ctx.gfx.text(r.x + self.s.pad_x, r.y + self.s.text_y, str(opt), self.s.text_col)
 
-    def draw_button(
-        self,
-        ctx,
-        rect: Rect,
-        text: str,
-        *,
-        hover: bool,
-        base_col: int,
-        hover_col: int,
-        border_col: int = 7,
-    ) -> None:
+    def draw_button( self, ctx, rect: Rect, text: str, *, hover: bool, base_col: int, hover_col: int, border_col: int = 7 ) -> None:
         rect.fill(ctx, hover_col if hover else base_col)
         rect.border(ctx, border_col)
         ctx.gfx.text(rect.x + 6, rect.y + 5, text, self.s.text_col)

@@ -1,5 +1,6 @@
 from dataclasses import dataclass
-from component.geometry.Shape import Shape, Drawable
+from component.geometry.Shape import Shape
+from component.geometry.Drawable import Drawable
 
 
 @dataclass

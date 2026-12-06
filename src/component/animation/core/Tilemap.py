@@ -45,9 +45,7 @@ class Tilemap:
         self.height = height
         self.tile_size = tile_size
         self.tileset = tileset
-        self.tiles: list[list[Tile | None]] = [
-            [None for _ in range(width)] for _ in range(height)
-        ]
+        self.tiles: list[list[Tile | None]] = [ [None for _ in range(width)] for _ in range(height) ]
         self.time = 0.0
 
     def set_tile(self, x: int, y: int, tile: Tile | None) -> None:
@@ -187,10 +185,7 @@ class Tilemap:
         Returns:
             2D array where each element is a tile_id or None
         """
-        return [
-            [tile.tile_id if tile is not None else None for tile in row]
-            for row in self.tiles
-        ]
+        return [ [tile.tile_id if tile is not None else None for tile in row] for row in self.tiles ]
 
     def update(self, delta_time: float) -> None:
         """
@@ -237,11 +232,7 @@ class Tilemap:
                     frame = tile.animation.get_frame_at(self.time)
                 else:
                     # Default: assume 16 tiles per row (standard tileset layout)
-                    frame = self.tileset.get_tile(
-                        tile.tile_id % 16,
-                        tile.tile_id // 16,
-                        self.tile_size
-                    )
+                    frame = self.tileset.get_tile( tile.tile_id % 16, tile.tile_id // 16, self.tile_size )
 
                 self.tileset.draw_frame(ctx, frame, screen_x, screen_y)
 

@@ -15,19 +15,14 @@ def parse_arguments():
     Returns:
         argparse.Namespace: Parsed arguments
     """
-    parser = argparse.ArgumentParser(
-        prog="springs-of-mud-ui",
-        description="Springs of MUD UI - A graphical MUD client",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=r"""
+    parser = argparse.ArgumentParser( prog="springs-of-mud-ui", description="Springs of MUD UI - A graphical MUD client", formatter_class=argparse.RawDescriptionHelpFormatter, epilog=r"""
 Examples:
   %(prog)s -i /path/to/installation
   %(prog)s --install-dir C:\Games\SpringsOfMUD
   %(prog)s -i ~/mud --verbose
 
 For more information, visit: https://github.com/yourusername/springs-of-mud-ui
-        """
-    )
+        """ )
 
     parser.add_argument( "-i", "--install-dir", type=str, metavar="PATH", required=True, help="Installation directory for the MUD client (required)" )
 

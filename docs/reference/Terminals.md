@@ -33,7 +33,7 @@ DisplaySettings calls the context's `apply_display_settings` callback, which poi
 Run these focused tests using the project environment:
 
 ```powershell
-venv/Scripts/python.exe -m unittest tests.test_terminal_focus tests.test_terminal_layout tests.test_terminal_state tests.test_terminal_components tests.test_terminal_app tests.test_mud_client_ui_toggle tests.test_text_whitespace
+.venv/Scripts/python.exe -m unittest tests.test_terminal_focus tests.test_terminal_layout tests.test_terminal_state tests.test_terminal_components tests.test_terminal_app tests.test_mud_client_ui_toggle tests.test_text_whitespace
 ```
 
 They cover independent transcripts and command routing, cached reflow after content/width changes, logical-line eviction, whitespace, visual scrolling, modal gating, shared app/context state, human compatibility accessors, and remount/settings behavior. Renderer tests use existing graphics mocks; driver tests replace `PyxelDriver` and create no native window.

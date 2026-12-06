@@ -31,7 +31,5 @@ class Frame:
 
     def with_metadata(self, **kwargs) -> 'Frame':
         new_metadata = {**self.metadata, **kwargs}
-        return Frame(sprite_x=self.sprite_x, sprite_y=self.sprite_y, width=self.width, height=self.height,
-                     duration=self.duration, offset_x=self.offset_x, offset_y=self.offset_y, flip_h=self.flip_h,
-                     flip_v=self.flip_v, metadata=new_metadata)
+        return Frame(sprite_x=self.sprite_x, sprite_y=self.sprite_y, width=self.width, height=self.height, duration=self.duration, offset_x=self.offset_x, offset_y=self.offset_y, flip_h=self.flip_h, flip_v=self.flip_v, metadata=new_metadata)
     

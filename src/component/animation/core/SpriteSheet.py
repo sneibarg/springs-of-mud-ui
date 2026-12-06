@@ -68,13 +68,7 @@ class SpriteSheet(ABC):
         Returns:
             Frame object for the specified tile
         """
-        return self.get_frame(
-            tile_x * tile_size,
-            tile_y * tile_size,
-            tile_size,
-            tile_size,
-            duration
-        )
+        return self.get_frame( tile_x * tile_size, tile_y * tile_size, tile_size, tile_size, duration )
 
     def get_frames_strip(self, x: int, y: int, w: int, h: int, count: int, duration: float = 0.1) -> list[Frame]:
         """
@@ -91,10 +85,7 @@ class SpriteSheet(ABC):
         Returns:
             List of Frame objects
         """
-        return [
-            self.get_frame(x + (i * w), y, w, h, duration)
-            for i in range(count)
-        ]
+        return [ self.get_frame(x + (i * w), y, w, h, duration) for i in range(count) ]
 
     def get_frames_grid(self, x: int, y: int, w: int, h: int, cols: int, rows: int, duration: float = 0.1) -> list[Frame]:
         """
@@ -117,7 +108,5 @@ class SpriteSheet(ABC):
         frames = []
         for row in range(rows):
             for col in range(cols):
-                frames.append(
-                    self.get_frame(x + (col * w), y + (row * h), w, h, duration)
-                )
+                frames.append( self.get_frame(x + (col * w), y + (row * h), w, h, duration) )
         return frames

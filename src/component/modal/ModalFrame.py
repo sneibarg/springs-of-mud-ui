@@ -18,14 +18,7 @@ class ModalTheme:
 
 
 class ModalFrame:
-    def __init__(
-        self,
-        panel: Rect,
-        title: str,
-        *,
-        theme: Optional[ModalTheme] = None,
-        text: Optional[TextField] = None,
-    ):
+    def __init__( self, panel: Rect, title: str, *, theme: Optional[ModalTheme] = None, text: Optional[TextField] = None ):
         self.panel = panel
         self.title = title
         self.t = theme or ModalTheme()

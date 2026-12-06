@@ -189,16 +189,21 @@ class ConnectionSettings:
         except Exception:
             return ""
 
-    def _get_connections_path(self) -> str:
-        """Get the path to connections.json in the installation directory."""
+    @property
+    def connections_path(self) -> str:
+        """The active catalog shared with the embedded agent runtime."""
         if self.install_dir:
             resources_dir = os.path.join(self.install_dir, "resources")
         else:
             # Fallback to old behavior if install_dir not set
             resources_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "resources")
 
-        os.makedirs(resources_dir, exist_ok=True)
         return os.path.join(resources_dir, "connections.json")
+
+    def _get_connections_path(self) -> str:
+        path = self.connections_path
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        return path
 
     def _load_connections(self) -> None:
         try:

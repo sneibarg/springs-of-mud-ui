@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 
 from component.button.Button import Button
 from component.geometry.Rect import Rect
@@ -20,7 +20,7 @@ class AgentSettingsPane:
     Blank storage fields disable saved-profile loading and local checkpoints.
     """
 
-    def __init__(self, x: int, y: int, width: int, height: int, *, install_dir, settings: AgentSettings | None = None, keys=None):
+    def __init__(self, x: int, y: int, width: int, height: int, *, install_dir, settings: AgentSettings | None = None, keys=None, shared_connections_path=None):
         if width < 240 or height < 180:
             raise ValueError("Agent settings pane needs at least 240 by 180 pixels")
         self.install_dir = AgentSettings.install_directory(install_dir)
@@ -29,6 +29,7 @@ class AgentSettingsPane:
         self.page = "Agent"
         self.status_message = ""
         self.status_color = 7
+        self.shared_connections_path = str(shared_connections_path) if shared_connections_path is not None else None
         if settings is None:
             try:
                 settings = AgentSettings.load(self.install_dir)
@@ -36,6 +37,8 @@ class AgentSettingsPane:
                 self.status_message = f"Settings could not load ({type(error).__name__})."
                 self.status_color = 8
                 settings = AgentSettings()
+        if self.shared_connections_path is not None:
+            settings = replace(settings, connections_path=self.shared_connections_path)
         self.settings = settings
         self.tf = TextField()
         self.frame = ModalFrame(Rect(x, y, width, height), "Agent Settings", text=self.tf)
@@ -73,6 +76,8 @@ class AgentSettingsPane:
     def save(self) -> bool:
         try:
             values = {name: model.value.strip() for name, model in self.models.items()}
+            if self.shared_connections_path is not None:
+                values["connections_path"] = self.shared_connections_path
             try:
                 values["telnet_port"] = int(values["telnet_port"])
             except ValueError:
@@ -104,7 +109,8 @@ class AgentSettingsPane:
         for tab in self.tabs:
             tab.update(ctx)
         for name, label in _PAGES[self.page]:
-            self.fields[name].update(ctx)
+            if name != "connections_path" or self.shared_connections_path is None:
+                self.fields[name].update(ctx)
         self.save_button.update(ctx)
         self.close_button.update(ctx)
 
@@ -115,10 +121,13 @@ class AgentSettingsPane:
         for tab in self.tabs:
             tab.draw(ctx)
         for row, (name, label) in enumerate(_PAGES[self.page]):
+            if name == "connections_path" and self.shared_connections_path is not None:
+                label = "UI connections catalog (shared)"
             self.tf.draw_text(ctx, x=self.x + 12, y=self.y + 56 + row * 29, text=label, col=7)
             self.fields[name].draw(ctx)
         if self.page == "Storage":
-            self.tf.draw_text(ctx, x=self.x + 12, y=self.y + 119, text="Blank disables; relative to install.", col=7)
+            hint = "Catalog shared with human terminal." if self.shared_connections_path is not None else "Blank disables; relative to install."
+            self.tf.draw_text(ctx, x=self.x + 12, y=self.y + 119, text=hint, col=7)
             if self.height >= 220:
                 self.tf.draw_text(ctx, x=self.x + 12, y=self.y + 131, text="Use forward slashes in paths.", col=7)
         self.save_button.draw(ctx)

@@ -32,26 +32,14 @@ class ProceduralGenerator:
         """
         description = description.lower().strip()
 
-        generators = {
-            "walk_cycle": self.generate_walk_cycle,
-            "bounce": self.generate_bounce,
-            "spin": self.generate_spin,
-            "fade_in": self.generate_fade_in,
-            "fade_out": self.generate_fade_out,
-            "scale": self.generate_scale,
-            "pulse": self.generate_pulse,
-            "shake": self.generate_shake,
-            "slide": self.generate_slide,
-        }
+        generators = { "walk_cycle": self.generate_walk_cycle, "bounce": self.generate_bounce, "spin": self.generate_spin, "fade_in": self.generate_fade_in, "fade_out": self.generate_fade_out, "scale": self.generate_scale, "pulse": self.generate_pulse, "shake": self.generate_shake, "slide": self.generate_slide }
 
         if description not in generators:
             raise ValueError(f"Unknown animation type: {description}. Available: {', '.join(generators.keys())}")
 
         return generators[description](**kwargs)
 
-    def generate_walk_cycle(self, spritesheet: SpriteSheet = None, start_x: int = 0, start_y: int = 0,
-                            frame_count: int = 4, frame_width: int = 32, frame_height: int = 32,
-                            frame_duration: float = 0.1) -> list[Frame]:
+    def generate_walk_cycle(self, spritesheet: SpriteSheet = None, start_x: int = 0, start_y: int = 0, frame_count: int = 4, frame_width: int = 32, frame_height: int = 32, frame_duration: float = 0.1) -> list[Frame]:
         """
         Generate a walk cycle animation from a sprite sheet.
 
@@ -69,18 +57,10 @@ class ProceduralGenerator:
         """
         frames = []
         for i in range(frame_count):
-            frames.append(Frame(
-                sprite_x=start_x + i * frame_width,
-                sprite_y=start_y,
-                width=frame_width,
-                height=frame_height,
-                duration=frame_duration,
-                metadata={"frame_type": "walk", "step": i}
-            ))
+            frames.append(Frame( sprite_x=start_x + i * frame_width, sprite_y=start_y, width=frame_width, height=frame_height, duration=frame_duration, metadata={"frame_type": "walk", "step": i} ))
         return frames
 
-    def generate_bounce(self, base_frame: Frame, bounce_height: int = 10, frame_count: int = 8,
-                       frame_duration: float = 0.05) -> list[Frame]:
+    def generate_bounce(self, base_frame: Frame, bounce_height: int = 10, frame_count: int = 8, frame_duration: float = 0.05) -> list[Frame]:
         """
         Generate a bounce animation using a sine wave pattern.
 
@@ -98,20 +78,11 @@ class ProceduralGenerator:
             # Use (frame_count - 1) to ensure last frame reaches t=1.0
             t = i / (frame_count - 1) if frame_count > 1 else 0.0
             offset_y = int(math.sin(t * math.pi) * bounce_height)
-            frame = Frame(
-                sprite_x=base_frame.sprite_x,
-                sprite_y=base_frame.sprite_y,
-                width=base_frame.width,
-                height=base_frame.height,
-                duration=frame_duration,
-                offset_y=-offset_y,
-                metadata={"frame_type": "bounce", "step": i}
-            )
+            frame = Frame( sprite_x=base_frame.sprite_x, sprite_y=base_frame.sprite_y, width=base_frame.width, height=base_frame.height, duration=frame_duration, offset_y=-offset_y, metadata={"frame_type": "bounce", "step": i} )
             frames.append(frame)
         return frames
 
-    def generate_spin(self, base_frame: Frame, frame_count: int = 8, frame_duration: float = 0.05,
-                     clockwise: bool = True) -> list[Frame]:
+    def generate_spin(self, base_frame: Frame, frame_count: int = 8, frame_duration: float = 0.05, clockwise: bool = True) -> list[Frame]:
         """
         Generate a spin/rotation animation.
 
@@ -143,22 +114,12 @@ class ProceduralGenerator:
                 flip_h = quarter in [0, 3]
                 flip_v = quarter in [1, 2]
 
-            frame = Frame(
-                sprite_x=base_frame.sprite_x,
-                sprite_y=base_frame.sprite_y,
-                width=base_frame.width,
-                height=base_frame.height,
-                duration=frame_duration,
-                flip_h=flip_h,
-                flip_v=flip_v,
-                metadata={"frame_type": "spin", "step": i, "clockwise": clockwise}
-            )
+            frame = Frame( sprite_x=base_frame.sprite_x, sprite_y=base_frame.sprite_y, width=base_frame.width, height=base_frame.height, duration=frame_duration, flip_h=flip_h, flip_v=flip_v, metadata={"frame_type": "spin", "step": i, "clockwise": clockwise} )
             frames.append(frame)
 
         return frames
 
-    def generate_fade_in(self, base_frame: Frame, frame_count: int = 10,
-                        frame_duration: float = 0.05) -> list[Frame]:
+    def generate_fade_in(self, base_frame: Frame, frame_count: int = 10, frame_duration: float = 0.05) -> list[Frame]:
         """
         Generate a fade-in animation.
 
@@ -175,19 +136,11 @@ class ProceduralGenerator:
         frames = []
         for i in range(frame_count):
             alpha = i / (frame_count - 1) if frame_count > 1 else 1.0
-            frame = Frame(
-                sprite_x=base_frame.sprite_x,
-                sprite_y=base_frame.sprite_y,
-                width=base_frame.width,
-                height=base_frame.height,
-                duration=frame_duration,
-                metadata={"frame_type": "fade_in", "step": i, "alpha": alpha}
-            )
+            frame = Frame( sprite_x=base_frame.sprite_x, sprite_y=base_frame.sprite_y, width=base_frame.width, height=base_frame.height, duration=frame_duration, metadata={"frame_type": "fade_in", "step": i, "alpha": alpha} )
             frames.append(frame)
         return frames
 
-    def generate_fade_out(self, base_frame: Frame, frame_count: int = 10,
-                         frame_duration: float = 0.05) -> list[Frame]:
+    def generate_fade_out(self, base_frame: Frame, frame_count: int = 10, frame_duration: float = 0.05) -> list[Frame]:
         """
         Generate a fade-out animation.
 
@@ -204,19 +157,11 @@ class ProceduralGenerator:
         frames = []
         for i in range(frame_count):
             alpha = 1.0 - (i / (frame_count - 1) if frame_count > 1 else 0.0)
-            frame = Frame(
-                sprite_x=base_frame.sprite_x,
-                sprite_y=base_frame.sprite_y,
-                width=base_frame.width,
-                height=base_frame.height,
-                duration=frame_duration,
-                metadata={"frame_type": "fade_out", "step": i, "alpha": alpha}
-            )
+            frame = Frame( sprite_x=base_frame.sprite_x, sprite_y=base_frame.sprite_y, width=base_frame.width, height=base_frame.height, duration=frame_duration, metadata={"frame_type": "fade_out", "step": i, "alpha": alpha} )
             frames.append(frame)
         return frames
 
-    def generate_scale(self, base_frame: Frame, start_scale: float = 0.5, end_scale: float = 1.5,
-                      frame_count: int = 10, frame_duration: float = 0.05) -> list[Frame]:
+    def generate_scale(self, base_frame: Frame, start_scale: float = 0.5, end_scale: float = 1.5, frame_count: int = 10, frame_duration: float = 0.05) -> list[Frame]:
         """
         Generate a scale animation.
 
@@ -236,19 +181,11 @@ class ProceduralGenerator:
         for i in range(frame_count):
             t = i / (frame_count - 1) if frame_count > 1 else 1.0
             scale = start_scale + (end_scale - start_scale) * t
-            frame = Frame(
-                sprite_x=base_frame.sprite_x,
-                sprite_y=base_frame.sprite_y,
-                width=base_frame.width,
-                height=base_frame.height,
-                duration=frame_duration,
-                metadata={"frame_type": "scale", "step": i, "scale": scale}
-            )
+            frame = Frame( sprite_x=base_frame.sprite_x, sprite_y=base_frame.sprite_y, width=base_frame.width, height=base_frame.height, duration=frame_duration, metadata={"frame_type": "scale", "step": i, "scale": scale} )
             frames.append(frame)
         return frames
 
-    def generate_pulse(self, base_frame: Frame, min_scale: float = 0.9, max_scale: float = 1.1,
-                      frame_count: int = 10, frame_duration: float = 0.05, cycles: int = 1) -> list[Frame]:
+    def generate_pulse(self, base_frame: Frame, min_scale: float = 0.9, max_scale: float = 1.1, frame_count: int = 10, frame_duration: float = 0.05, cycles: int = 1) -> list[Frame]:
         """
         Generate a pulse animation using a sine wave for scale.
 
@@ -267,19 +204,11 @@ class ProceduralGenerator:
         for i in range(frame_count):
             t = (i / frame_count) * cycles * 2 * math.pi
             scale = min_scale + (max_scale - min_scale) * (0.5 + 0.5 * math.sin(t))
-            frame = Frame(
-                sprite_x=base_frame.sprite_x,
-                sprite_y=base_frame.sprite_y,
-                width=base_frame.width,
-                height=base_frame.height,
-                duration=frame_duration,
-                metadata={"frame_type": "pulse", "step": i, "scale": scale}
-            )
+            frame = Frame( sprite_x=base_frame.sprite_x, sprite_y=base_frame.sprite_y, width=base_frame.width, height=base_frame.height, duration=frame_duration, metadata={"frame_type": "pulse", "step": i, "scale": scale} )
             frames.append(frame)
         return frames
 
-    def generate_shake(self, base_frame: Frame, shake_amount: int = 3, frame_count: int = 10,
-                      frame_duration: float = 0.03) -> list[Frame]:
+    def generate_shake(self, base_frame: Frame, shake_amount: int = 3, frame_count: int = 10, frame_duration: float = 0.03) -> list[Frame]:
         """
         Generate a shake/jitter animation.
 
@@ -300,22 +229,11 @@ class ProceduralGenerator:
             offset_x = int(math.sin(i * 1.7) * shake_amount)
             offset_y = int(math.cos(i * 2.3) * shake_amount)
 
-            frame = Frame(
-                sprite_x=base_frame.sprite_x,
-                sprite_y=base_frame.sprite_y,
-                width=base_frame.width,
-                height=base_frame.height,
-                duration=frame_duration,
-                offset_x=offset_x,
-                offset_y=offset_y,
-                metadata={"frame_type": "shake", "step": i}
-            )
+            frame = Frame( sprite_x=base_frame.sprite_x, sprite_y=base_frame.sprite_y, width=base_frame.width, height=base_frame.height, duration=frame_duration, offset_x=offset_x, offset_y=offset_y, metadata={"frame_type": "shake", "step": i} )
             frames.append(frame)
         return frames
 
-    def generate_slide(self, base_frame: Frame, start_x: int = -100, start_y: int = 0,
-                      end_x: int = 0, end_y: int = 0, frame_count: int = 15,
-                      frame_duration: float = 0.05, easing: str = "linear") -> list[Frame]:
+    def generate_slide(self, base_frame: Frame, start_x: int = -100, start_y: int = 0, end_x: int = 0, end_y: int = 0, frame_count: int = 15, frame_duration: float = 0.05, easing: str = "linear") -> list[Frame]:
         """
         Generate a slide animation from one position to another.
 
@@ -347,15 +265,6 @@ class ProceduralGenerator:
             offset_x = int(start_x + (end_x - start_x) * t)
             offset_y = int(start_y + (end_y - start_y) * t)
 
-            frame = Frame(
-                sprite_x=base_frame.sprite_x,
-                sprite_y=base_frame.sprite_y,
-                width=base_frame.width,
-                height=base_frame.height,
-                duration=frame_duration,
-                offset_x=offset_x,
-                offset_y=offset_y,
-                metadata={"frame_type": "slide", "step": i, "easing": easing}
-            )
+            frame = Frame( sprite_x=base_frame.sprite_x, sprite_y=base_frame.sprite_y, width=base_frame.width, height=base_frame.height, duration=frame_duration, offset_x=offset_x, offset_y=offset_y, metadata={"frame_type": "slide", "step": i, "easing": easing} )
             frames.append(frame)
         return frames

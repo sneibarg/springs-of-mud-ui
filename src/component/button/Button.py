@@ -16,17 +16,7 @@ class Button:
     Rendering is delegated to FieldRenderer (component.render), which can use ctx.gfx.
     """
 
-    def __init__(
-        self,
-        rect: Rect,
-        text: str,
-        base_col: int,
-        hover_col: int,
-        on_click: Callable[[], None],
-        *,
-        renderer: Optional[FieldRenderer] = None,
-        border_col: int = 7,
-    ):
+    def __init__( self, rect: Rect, text: str, base_col: int, hover_col: int, on_click: Callable[[], None], *, renderer: Optional[FieldRenderer] = None, border_col: int = 7 ):
         self.rect = rect
         self.text = text
         self.base_col = base_col
@@ -43,12 +33,4 @@ class Button:
             self.on_click()
 
     def draw(self, ctx) -> None:
-        self.r.draw_button(
-            ctx,
-            self.rect,
-            self.text,
-            hover=self.hover,
-            base_col=self.base_col,
-            hover_col=self.hover_col,
-            border_col=self.border_col,
-        )
+        self.r.draw_button( ctx, self.rect, self.text, hover=self.hover, base_col=self.base_col, hover_col=self.hover_col, border_col=self.border_col )

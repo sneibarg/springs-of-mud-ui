@@ -23,7 +23,7 @@ class AgentCommandHandler:
             return
         parts = text.split(maxsplit=1)
         verb, argument = parts[0].lower(), parts[1] if len(parts) == 2 else ""
-        allowed = {"ui-help", "agent-start", "agent-stop", "agent-status", "agent-connect", "connect", "list", "logon", "play", "idle", "bootstrap", "memory", "output"}
+        allowed = {"ui-help", "agent-start", "agent-stop", "agent-status", "agent-connect", "connect", "list", "logon", "play", "idle", "bootstrap", "explore", "memory", "output"}
         self.terminal.append_text("> " + (verb if verb in allowed else "[invalid command]"))
         try:
             if any(ord(character) < 32 for character in text):
@@ -31,7 +31,7 @@ class AgentCommandHandler:
             if verb in {"ui-help", "agent-start", "agent-stop", "agent-status", "agent-connect"} and argument:
                 raise AgentIntegrationError("invalid_command", "This UI command takes no arguments.")
             if verb == "ui-help":
-                self.terminal.append_text("Agent controls: agent-start, agent-stop, agent-status, agent-connect.\nRuntime commands: connect <profile>, list, logon <character>, play, idle, bootstrap, memory, output [on|off|file [path|off]].\nThe human pane sends game commands. Hiding this pane does not stop the agent.")
+                self.terminal.append_text("Agent controls: agent-start, agent-stop, agent-status, agent-connect.\nRuntime commands: connect <profile>, list, logon <character>, play, idle, bootstrap, explore [on|off|cautious|steady|bold], memory, output [on|off|file [path|off]].\nThe human pane sends game commands. Hiding this pane does not stop the agent.")
                 return
             if verb == "agent-start":
                 self.start()
@@ -73,12 +73,21 @@ class AgentCommandHandler:
             self.terminal.append_text("Agent runtime is starting." if self.controller.active else "Agent runtime has not started.")
         else:
             self.terminal.append_text(f"Agent: {status.agent_name}; state: {status.state}; mode: {status.mode}; logged on: {status.logged_on}; command owner: {status.command_owner}; dropped events: {status.dropped_events}; pending: {self.controller.pending_count}.")
+        auth_base_url = getattr(self.controller, "auth_base_url", None)
+        if isinstance(auth_base_url, str):
+            self.terminal.append_text(f"Running agent auth fallback: {auth_base_url}; catalog: {self.controller.connections_path or 'disabled'}.")
 
     def render_update(self, update) -> None:
         if update.generation != self.controller.generation or update.kind.startswith("operation_") or update.kind in {"ready", "stopped"}:
             return
         message = update.message
         if update.kind == "command_failed":
+            guidance = {"not_authenticated": "In the agent pane, run agent-connect or connect <profile> and wait for the authenticated-account reply before logon.", "connection_not_found": "Check the selected profile name in the shared UI connections catalog shown under Agent -> Settings -> Storage. Restart the agent after catalog changes.", "authentication_failed": "Check the selected UI connection profile and its credentials, plus the runtime Authentication URL fallback. A queued connect request is not a completed login."}
+            if update.code in guidance:
+                message += " " + guidance[update.code]
+            auth_base_url = getattr(self.controller, "auth_base_url", None)
+            if update.code == "authentication_failed" and isinstance(auth_base_url, str):
+                message += f" Running agent auth fallback: {auth_base_url}. Settings are captured at agent start; restart the UI to reload externally edited settings."
             message += " Retry is available." if update.retryable else ""
         if update.kind == "bootstrap_progress":
             progress = update.data.get("bootstrap", {})

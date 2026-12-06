@@ -25,13 +25,7 @@ class AnimatedSprite:
     - Integration with AnimationController
     """
 
-    def __init__(
-        self,
-        spritesheet: SpriteSheet,
-        x: float = 0,
-        y: float = 0,
-        animations: dict[str, Animation] | None = None
-    ):
+    def __init__( self, spritesheet: SpriteSheet, x: float = 0, y: float = 0, animations: dict[str, Animation] | None = None ):
         """
         Initialize animated sprite.
 

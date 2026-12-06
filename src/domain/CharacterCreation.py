@@ -5,29 +5,19 @@ import random
 import time
 from typing import Any
 
-import requests
-
 from domain.PlayerCharacter import PlayerCharacter
 
 
 class CharacterCreation:
-    ENDPOINTS = {
-        "classes": "/classes",
-        "races": "/races",
-        "skills": "/skills",
-        "spells": "/spells",
-        "rooms": "/rooms",
-        "items": "/items",
-        "game": "/game",
-    }
+    ENDPOINTS = { "classes": "/classes", "races": "/races", "skills": "/skills", "spells": "/spells", "rooms": "/rooms", "items": "/items", "game": "/game" }
     ALIGNMENT_MAP = {"g": 750, "good": 750, "n": 0, "neutral": 0, "e": -750, "evil": -750}
     SEX_MAP = {"m": "male", "male": "male", "f": "female", "female": "female"}
     ROM_WEAPONS = {"axe", "dagger", "flail", "mace", "polearm", "spear", "sword", "whip", "staff"}
     TEMPLE_VNUM = 3001
     CLASS_MAP = {"mage": 0, "cleric": 1, "thief": 2, "warrior": 3}
 
-    def __init__(self, api_base_url: str, account_id: str) -> None:
-        self.api_base_url = api_base_url
+    def __init__(self, fetch_json, account_id: str) -> None:
+        self._fetch_json = fetch_json
         self.account_id = account_id
         self.state: dict | None = None
         raw_game_data = self._fetch_json(self.ENDPOINTS["game"])
@@ -41,79 +31,23 @@ class CharacterCreation:
         self.pc_races = self.game_data.get("pcRaces", self.game_data.get("pc_races", {})) if isinstance(self.game_data, dict) else {}
         self.groups = self.game_data.get("groups", {}) if isinstance(self.game_data, dict) else {}
         self.weapons = self.game_data.get("weapons", {}) if isinstance(self.game_data, dict) else {}
-        self.item_lookup = {
-            str(item.get("vnum", "")).strip(): item
-            for item in self.items
-            if isinstance(item, dict) and str(item.get("vnum", "")).strip()
-        }
-        self.skill_lookup = {
-            str(skill.get("name", "")).strip().lower(): skill
-            for skill in self.skills
-            if isinstance(skill, dict) and isinstance(skill.get("name"), str)
-        }
-        self.spell_lookup = {
-            str(spell.get("name", "")).strip().lower(): spell
-            for spell in self.spells
-            if isinstance(spell, dict) and isinstance(spell.get("name"), str)
-        }
-        self.class_lookup = {
-            str(character_class.get("name", "")).strip().lower(): character_class
-            for character_class in self.classes
-            if isinstance(character_class, dict) and isinstance(character_class.get("name"), str)
-        }
-        self.race_lookup = {
-            str(race.get("name", "")).strip().lower(): race
-            for race in self.races
-            if isinstance(race, dict) and isinstance(race.get("name"), str)
-        }
+        self.item_lookup = { str(item.get("vnum", "")).strip(): item for item in self.items if isinstance(item, dict) and str(item.get("vnum", "")).strip() }
+        self.skill_lookup = { str(skill.get("name", "")).strip().lower(): skill for skill in self.skills if isinstance(skill, dict) and isinstance(skill.get("name"), str) }
+        self.spell_lookup = { str(spell.get("name", "")).strip().lower(): spell for spell in self.spells if isinstance(spell, dict) and isinstance(spell.get("name"), str) }
+        self.class_lookup = { str(character_class.get("name", "")).strip().lower(): character_class for character_class in self.classes if isinstance(character_class, dict) and isinstance(character_class.get("name"), str) }
+        self.race_lookup = { str(race.get("name", "")).strip().lower(): race for race in self.races if isinstance(race, dict) and isinstance(race.get("name"), str) }
         self.available_choices: list[dict] = []
 
-    def _fetch_json(self, endpoint: str) -> dict:
-        url = f"{self.api_base_url}/api/v1{endpoint}"
-        response = requests.get(url)
-        if response.status_code != 200:
-            raise Exception(f"Failed to fetch JSON from {url}: {response.status_code}")
-        return response.json()
 
     @property
     def active(self) -> bool:
         return self.state is not None
 
     def help_lines(self) -> list[str]:
-        return [
-            "create-char start",
-            "create-char show",
-            "create-char submit",
-            "create-char cancel",
-            "After 'start', just type answers like ROM nanny prompts.",
-        ]
+        return [ "create-char start", "create-char show", "create-char submit", "create-char cancel", "After 'start', just type answers like ROM nanny prompts." ]
 
     def start(self) -> list[str]:
-        self.state = {
-            "state": "get_name",
-            "name": None,
-            "race": None,
-            "sex": None,
-            "characterClass": None,
-            "alignment": None,
-            "customize": None,
-            "weapon": None,
-            "selectedGroups": [],
-            "selectedSkills": [],
-            "selectedSpells": [],
-            "lockedGroups": [],
-            "raceSkills": [],
-            "standaloneSkills": [],
-            "racePoints": 0,
-            "raceBasePoints": 0,
-            "raceSkillPoints": 0,
-            "points": 0,
-            "pointsChosen": 0,
-            "expPerLevel": 1000,
-            "trainBonus": 0,
-            "raceStats": {},
-            "raceMaxStats": {},
-        }
+        self.state = { "state": "get_name", "name": None, "race": None, "sex": None, "characterClass": None, "alignment": None, "customize": None, "weapon": None, "selectedGroups": [], "selectedSkills": [], "selectedSpells": [], "lockedGroups": [], "raceSkills": [], "standaloneSkills": [], "racePoints": 0, "raceBasePoints": 0, "raceSkillPoints": 0, "points": 0, "pointsChosen": 0, "expPerLevel": 1000, "trainBonus": 0, "raceStats": {}, "raceMaxStats": {} }
         return ["New character.", "Name: "]
 
     def cancel(self) -> list[str]:
@@ -133,17 +67,7 @@ class CharacterCreation:
         if not self.state:
             return []
         phase = self.state.get("state")
-        prompts = {
-            "get_name": ["Name: "],
-            "confirm_name": [f"Did I get that right, {self.state.get('name', '')} (Y/N)? "],
-            "get_race": ["What is your race (help for more information)? "],
-            "get_sex": ["What is your sex (M/F)? "],
-            "get_class": ["What is your class? "],
-            "get_alignment": ["Which alignment (G/N/E)? "],
-            "default_choice": ["Customize (Y/N)? "],
-            "gen_groups": ["Choices are: list, learned, premise, add, drop, info, help, and done."],
-            "complete": ["Type 'create-char submit' to send."],
-        }
+        prompts = { "get_name": ["Name: "], "confirm_name": [f"Did I get that right, {self.state.get('name', '')} (Y/N)? "], "get_race": ["What is your race (help for more information)? "], "get_sex": ["What is your sex (M/F)? "], "get_class": ["What is your class? "], "get_alignment": ["Which alignment (G/N/E)? "], "default_choice": ["Customize (Y/N)? "], "gen_groups": ["Choices are: list, learned, premise, add, drop, info, help, and done."], "complete": ["Type 'create-char submit' to send."] }
         if phase == "pick_weapon":
             return self._weapon_choice_prompt_lines()
         return prompts.get(phase, [])
@@ -229,11 +153,7 @@ class CharacterCreation:
             self._sync_selected_skills()
             self._refresh_exp()
             self.state["state"] = "default_choice"
-            return [
-                "Do you wish to customize this character?",
-                "Customization takes time, but allows a wider range of skills and abilities.",
-                "Customize (Y/N)? ",
-            ]
+            return [ "Do you wish to customize this character?", "Customization takes time, but allows a wider range of skills and abilities.", "Customize (Y/N)? " ]
 
         if phase == "default_choice":
             if low in ("y", "yes"):
@@ -241,10 +161,7 @@ class CharacterCreation:
                 self.state["pointsChosen"] = self.state["points"]
                 self._refresh_exp()
                 self.state["state"] = "gen_groups"
-                return [
-                    "Character customization mode.",
-                    "Choices are: list, learned, premise, add, drop, info, help, and done.",
-                ] + self._creation_points_lines()
+                return [ "Character customization mode.", "Choices are: list, learned, premise, add, drop, info, help, and done." ] + self._creation_points_lines()
             if low in ("n", "no"):
                 self.state["customize"] = False
                 self._apply_default_group()
@@ -327,90 +244,11 @@ class CharacterCreation:
         dexterity = min(int(race_stats.get("dex", 13)), int(race_max_stats.get("dex", 99)))
         constitution = min(int(race_stats.get("con", 13)), int(race_max_stats.get("con", 99)))
 
-        character_attributes = {
-            "strength": strength,
-            "intelligence": intelligence,
-            "wisdom": wisdom,
-            "dexterity": dexterity,
-            "constitution": constitution,
-            "alignment": self.state["alignment"],
-            "max_weight": 10000000,
-            "max_items": 10000000,
-            "position": 8,
-            "wimpy": 0,
-            "trains": 3 + int(self.state.get("trainBonus", 0)),
-            "practices": 5,
-            "points": int(self.state.get("points", 0)),
-            "experience": 0,
-            "accumulated_experience": 0,
-            "experience_per_level": int(self.state.get("expPerLevel", 1000)),
-        }
-        character_class = {
-            "name": self._presented_class_name(class_meta, self.state["characterClass"]),
-            "attr_prime": 0,
-            "weapon": 0,
-            "guild": 0,
-            "skill_adept": int(class_meta.get("skillAdept", class_meta.get("skill_adept", 75))),
-            "thac000": int(class_meta.get("thac000", 20)),
-            "thac032": int(class_meta.get("thac032", 0)),
-            "hp_min": int(class_meta.get("hpMin", class_meta.get("hp_min", 8))),
-            "hp_max": int(class_meta.get("hpMax", class_meta.get("hp_max", 12))),
-            "mana_gain": bool(class_meta.get("fMana", class_meta.get("mana_gain", False))),
-            "base_group": self._non_blank_value(
-                class_meta.get("baseGroup"),
-                class_meta.get("base_group"),
-                f"{self.state['characterClass'].lower()} basics",
-            ),
-            "default_group": self._non_blank_value(
-                class_meta.get("defaultGroup"),
-                class_meta.get("default_group"),
-                f"{self.state['characterClass'].lower()} default",
-            ),
-        }
-        prompt_format = {
-            "hp": True, "max_hp": False, "mana": True, "max_mana": False,
-            "movement": True, "max_movement": False, "xp": False, "max_xp": False,
-            "gold": False, "silver": False, "alignment": False, "room_name": False,
-            "exits": False, "room_vnum": False, "area_name": False, "carriage_return": False,
-        }
+        character_attributes = { "strength": strength, "intelligence": intelligence, "wisdom": wisdom, "dexterity": dexterity, "constitution": constitution, "alignment": self.state["alignment"], "max_weight": 10000000, "max_items": 10000000, "position": 8, "wimpy": 0, "trains": 3 + int(self.state.get("trainBonus", 0)), "practices": 5, "points": int(self.state.get("points", 0)), "experience": 0, "accumulated_experience": 0, "experience_per_level": int(self.state.get("expPerLevel", 1000)) }
+        character_class = { "name": self._presented_class_name(class_meta, self.state["characterClass"]), "attr_prime": 0, "weapon": 0, "guild": 0, "skill_adept": int(class_meta.get("skillAdept", class_meta.get("skill_adept", 75))), "thac000": int(class_meta.get("thac000", 20)), "thac032": int(class_meta.get("thac032", 0)), "hp_min": int(class_meta.get("hpMin", class_meta.get("hp_min", 8))), "hp_max": int(class_meta.get("hpMax", class_meta.get("hp_max", 12))), "mana_gain": bool(class_meta.get("fMana", class_meta.get("mana_gain", False))), "base_group": self._non_blank_value( class_meta.get("baseGroup"), class_meta.get("base_group"), f"{self.state['characterClass'].lower()} basics" ), "default_group": self._non_blank_value( class_meta.get("defaultGroup"), class_meta.get("default_group"), f"{self.state['characterClass'].lower()} default" ) }
+        prompt_format = { "hp": True, "max_hp": False, "mana": True, "max_mana": False, "movement": True, "max_movement": False, "xp": False, "max_xp": False, "gold": False, "silver": False, "alignment": False, "room_name": False, "exits": False, "room_vnum": False, "area_name": False, "carriage_return": False }
         equipped, inventory = self._starter_equipment()
-        return PlayerCharacter(
-            id=self.generate_mongo_id(),
-            account_id=self.account_id,
-            name=self.state["name"],
-            title="the Newcomer",
-            description="",
-            race=self.state["race"],
-            cloaked=False,
-            guild="",
-            sex=self.state["sex"],
-            character_class=character_class,
-            room_id=room_id or "",
-            area_id=area_id or "",
-            role="player",
-            character_flags={"act": "", "comm": "", "affectedBy": ""},
-            armor_class={"piercing": 100, "slashing": 100, "bashing": 100, "magic": 100},
-            character_attributes=character_attributes,
-            temporal_mechanics={"played": 0, "logon": 0, "pulseWait": 0, "pulseDaze": 0},
-            equipped=equipped,
-            prompt_format=prompt_format,
-            inventory=[],
-            effects=[],
-            skills=self._named_entries(self.state.get("selectedSkills", [])),
-            spells=self._named_entries(self.state.get("selectedSpells", [])),
-            hit=100,
-            max_hit=100,
-            mana=100,
-            max_mana=100,
-            movement=100,
-            max_movement=100,
-            level=1,
-            gold=0,
-            silver=0,
-            trust=0,
-            invis_level=0,
-            incog_level=0,
-        )
+        return PlayerCharacter( id=self.generate_mongo_id(), account_id=self.account_id, name=self.state["name"], title="the Newcomer", description="", race=self.state["race"], cloaked=False, guild="", sex=self.state["sex"], character_class=character_class, room_id=room_id or "", area_id=area_id or "", role="player", character_flags={"act": "", "comm": "", "affectedBy": ""}, armor_class={"piercing": 100, "slashing": 100, "bashing": 100, "magic": 100}, character_attributes=character_attributes, temporal_mechanics={"played": 0, "logon": 0, "pulseWait": 0, "pulseDaze": 0}, equipped=equipped, prompt_format=prompt_format, inventory=[], effects=[], skills=self._named_entries(self.state.get("selectedSkills", [])), spells=self._named_entries(self.state.get("selectedSpells", [])), hit=100, max_hit=100, mana=100, max_mana=100, movement=100, max_movement=100, level=1, gold=0, silver=0, trust=0, invis_level=0, incog_level=0 )
 
     def build_payload_dict(self) -> dict | None:
         pc = self.build_player_character()
@@ -453,17 +291,7 @@ class CharacterCreation:
         if not weapon_key:
             return None
 
-        fallback_constants = {
-            "axe": "OBJ_VNUM_SCHOOL_AXE",
-            "dagger": "OBJ_VNUM_SCHOOL_DAGGER",
-            "flail": "OBJ_VNUM_SCHOOL_FLAIL",
-            "mace": "OBJ_VNUM_SCHOOL_MACE",
-            "polearm": "OBJ_VNUM_SCHOOL_POLEARM",
-            "spear": "OBJ_VNUM_SCHOOL_SPEAR",
-            "staff": "OBJ_VNUM_SCHOOL_STAFF",
-            "sword": "OBJ_VNUM_SCHOOL_SWORD",
-            "whip": "OBJ_VNUM_SCHOOL_WHIP",
-        }
+        fallback_constants = { "axe": "OBJ_VNUM_SCHOOL_AXE", "dagger": "OBJ_VNUM_SCHOOL_DAGGER", "flail": "OBJ_VNUM_SCHOOL_FLAIL", "mace": "OBJ_VNUM_SCHOOL_MACE", "polearm": "OBJ_VNUM_SCHOOL_POLEARM", "spear": "OBJ_VNUM_SCHOOL_SPEAR", "staff": "OBJ_VNUM_SCHOOL_STAFF", "sword": "OBJ_VNUM_SCHOOL_SWORD", "whip": "OBJ_VNUM_SCHOOL_WHIP" }
 
         weapon_meta = self.weapons.get(weapon_key, {})
         if isinstance(weapon_meta, dict):
@@ -485,30 +313,7 @@ class CharacterCreation:
         if not isinstance(item, dict):
             return None
 
-        payload = {
-            "id": self.generate_mongo_id(),
-            "area_id": item.get("areaId", item.get("area_id", "")),
-            "vnum": str(item.get("vnum", "")),
-            "name": item.get("name", ""),
-            "short_description": item.get("shortDescription", item.get("short_description", "")),
-            "long_description": item.get("longDescription", item.get("long_description", "")),
-            "material": item.get("material", ""),
-            "item_type": item.get("itemType", item.get("item_type", "")),
-            "extra_flags": item.get("extraFlags", item.get("extra_flags", "")),
-            "wear_flags": item.get("wearFlags", item.get("wear_flags", "")),
-            "value0": str(item.get("value0", "")),
-            "value1": str(item.get("value1", "")),
-            "value2": str(item.get("value2", "")),
-            "value3": str(item.get("value3", "")),
-            "value4": str(item.get("value4", "")),
-            "condition": str(item.get("condition", "")),
-            "level": int(item.get("level", 0) or 0),
-            "weight": int(item.get("weight", 0) or 0),
-            "cost": 0 if zero_cost else int(item.get("cost", 0) or 0),
-            "affect_data": list(item.get("affectData", item.get("affect_data", [])) or []),
-            "extra_descr": list(item.get("extraDescr", item.get("extra_descr", [])) or []),
-            "contains": [],
-        }
+        payload = { "id": self.generate_mongo_id(), "area_id": item.get("areaId", item.get("area_id", "")), "vnum": str(item.get("vnum", "")), "name": item.get("name", ""), "short_description": item.get("shortDescription", item.get("short_description", "")), "long_description": item.get("longDescription", item.get("long_description", "")), "material": item.get("material", ""), "item_type": item.get("itemType", item.get("item_type", "")), "extra_flags": item.get("extraFlags", item.get("extra_flags", "")), "wear_flags": item.get("wearFlags", item.get("wear_flags", "")), "value0": str(item.get("value0", "")), "value1": str(item.get("value1", "")), "value2": str(item.get("value2", "")), "value3": str(item.get("value3", "")), "value4": str(item.get("value4", "")), "condition": str(item.get("condition", "")), "level": int(item.get("level", 0) or 0), "weight": int(item.get("weight", 0) or 0), "cost": 0 if zero_cost else int(item.get("cost", 0) or 0), "affect_data": list(item.get("affectData", item.get("affect_data", [])) or []), "extra_descr": list(item.get("extraDescr", item.get("extra_descr", [])) or []), "contains": [] }
         return payload
 
     def _is_two_handed_item(self, item: dict | None) -> bool:
@@ -604,10 +409,7 @@ class CharacterCreation:
         return entries
 
     def _creation_points_lines(self) -> list[str]:
-        return [
-            f"Creation points: {self.state.get('points', 0)}",
-            f"Experience per level: {self.state.get('expPerLevel', 1000)}",
-        ]
+        return [ f"Creation points: {self.state.get('points', 0)}", f"Experience per level: {self.state.get('expPerLevel', 1000)}" ]
 
     def _add_choice(self, value: str) -> list[str]:
         group = self._resolve_option("groups", value)
@@ -724,10 +526,7 @@ class CharacterCreation:
     def _chosen_groups(self) -> list[str]:
         if not self.state:
             return []
-        return [
-            name for name in self.state.get("selectedGroups", [])
-            if name not in self.state.get("lockedGroups", [])
-        ]
+        return [ name for name in self.state.get("selectedGroups", []) if name not in self.state.get("lockedGroups", []) ]
 
     def _learned_skill_names(self) -> list[str]:
         if not self.state:
@@ -772,11 +571,7 @@ class CharacterCreation:
         weapon_choices = sorted(str(w) for w in self.weapons.keys() if str(w).lower() in learned)
         if not weapon_choices:
             weapon_choices = sorted(str(w) for w in self.weapons.keys()) or sorted(self.ROM_WEAPONS)
-        return [
-            "Please pick a weapon from the following choices:",
-            " ".join(weapon_choices),
-            "Your choice? ",
-        ]
+        return [ "Please pick a weapon from the following choices:", " ".join(weapon_choices), "Your choice? " ]
 
     @staticmethod
     def _format_cost_table(kind: str, rows: list[tuple[str, int]]) -> list[str]:
@@ -1005,10 +800,7 @@ class CharacterCreation:
 
     def _option_lines(self, option_type: str) -> list[str]:
         if option_type == "races":
-            options = [
-                str((race_data or {}).get("who_name", race_name)).strip()
-                for race_name, race_data in self.pc_races.items()
-            ] or [str(race.get("name", "")).strip() for race in self.races if isinstance(race, dict)]
+            options = [ str((race_data or {}).get("who_name", race_name)).strip() for race_name, race_data in self.pc_races.items() ] or [str(race.get("name", "")).strip() for race in self.races if isinstance(race, dict)]
         elif option_type == "classes":
             options = [str(character_class.get("name", "")).strip() for character_class in self.classes if isinstance(character_class, dict)]
         elif option_type == "groups":
@@ -1058,11 +850,7 @@ class CharacterCreation:
 
     def _get_listable_skills_by_class(self, class_name: str) -> list[str]:
         class_key = str(class_name or "").strip().lower()
-        return [
-            str(skill.get("name", "")).strip()
-            for skill in self._available_skills(class_key)
-            if isinstance(skill, dict) and str(skill.get("name", "")).strip()
-        ]
+        return [ str(skill.get("name", "")).strip() for skill in self._available_skills(class_key) if isinstance(skill, dict) and str(skill.get("name", "")).strip() ]
 
     def _resolve_skill_choice(self, value: str) -> str | None:
         class_name = str((self.state or {}).get("characterClass") or "").strip().lower()
@@ -1081,7 +869,7 @@ class CharacterCreation:
         if "rom basics" in self.groups:
             groups.append("rom basics")
         character_class = str(self.state.get("characterClass") or "").strip().lower()
-        base_group = f"{character_class} basics"
+        base_group = self._class_group(character_class, "base_group", f"{character_class} basics")
         if base_group in self.groups and base_group not in groups:
             groups.append(base_group)
         return groups
@@ -1090,7 +878,7 @@ class CharacterCreation:
         if not self.state:
             return
         character_class = str(self.state.get("characterClass") or "").strip().lower()
-        default_group = f"{character_class} default"
+        default_group = self._class_group(character_class, "default_group", f"{character_class} default")
         if default_group not in self.groups or default_group in self.state["selectedGroups"]:
             return
         rating = self._group_rating(default_group)
@@ -1098,6 +886,19 @@ class CharacterCreation:
         if rating > 0:
             self.state["points"] += rating
             self.state["pointsChosen"] += rating
+
+    def _class_group(self, class_name: str, field: str, fallback: str) -> str:
+        # Both catalog shapes already exist at the service boundary.
+        camel_field = "baseGroup" if field == "base_group" else "defaultGroup"
+        metadata = self._class_meta(class_name)
+        game_classes = self.game_data.get("classes", {}) if isinstance(self.game_data, dict) else {}
+        game_metadata = game_classes.get(class_name, {}) if isinstance(game_classes, dict) else {}
+        for source in (metadata, game_metadata):
+            if isinstance(source, dict):
+                value = source.get(field, source.get(camel_field))
+                if isinstance(value, str) and value.strip():
+                    return value.strip()
+        return fallback
 
     def _sync_selected_skills(self) -> None:
         if not self.state:
