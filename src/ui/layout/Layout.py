@@ -22,7 +22,7 @@ class Layout:
             if total_width < 81 + gutter:
                 raise ValueError("Canvas is too narrow for graphics and human text")
             game_w, separator = min(max(1, graphics_width), total_width - gutter - 80), gutter
-        elif mode == DisplayMode.HUMAN_AGENT:
+        elif mode in (DisplayMode.HUMAN_AGENT, DisplayMode.AGENT_AGENT):
             if total_width < 160 + gutter:
                 raise ValueError("Canvas is too narrow for two terminal inputs")
             if type(agent_fraction) not in (int, float) or not 0.2 <= agent_fraction <= 0.8:

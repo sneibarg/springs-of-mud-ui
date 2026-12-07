@@ -59,8 +59,10 @@ class AgentSettings:
         return directory.resolve()
 
     @classmethod
-    def settings_path(cls, install_dir: str | Path) -> Path:
-        return cls.install_directory(install_dir) / "resources" / "agent_runtime.json"
+    def settings_path(cls, install_dir: str | Path, *, slot: str = "agent") -> Path:
+        if slot not in ("agent", "agent2"):
+            raise ValueError("Unknown agent settings slot")
+        return cls.install_directory(install_dir) / "resources" / ("agent_runtime.json" if slot == "agent" else "agent_runtime_2.json")
 
     @classmethod
     def from_json(cls, data: dict) -> AgentSettings:
@@ -77,16 +79,16 @@ class AgentSettings:
         return asdict(self)
 
     @classmethod
-    def load(cls, install_dir: str | Path) -> AgentSettings:
-        path = cls.settings_path(install_dir)
+    def load(cls, install_dir: str | Path, *, slot: str = "agent") -> AgentSettings:
+        path = cls.settings_path(install_dir, slot=slot)
         if not path.exists():
             return cls()
         with path.open(encoding="utf-8") as handle:
             return cls.from_json(json.load(handle))
 
-    def save(self, install_dir: str | Path) -> None:
+    def save(self, install_dir: str | Path, *, slot: str = "agent") -> None:
         data = self.to_json()
-        path = self.settings_path(install_dir)
+        path = self.settings_path(install_dir, slot=slot)
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = path.with_suffix(".json.tmp")
         try:

@@ -8,7 +8,7 @@ from ui.agent.AgentIntegrationError import AgentIntegrationError
 class AgentCommandHandler:
     """Translate agent-pane input into public runtime requests and bounded output."""
 
-    def __init__(self, controller, terminal, install_dir, *, start, stop, before_submit=None, on_submitted=None):
+    def __init__(self, controller, terminal, install_dir, *, start, stop, before_submit=None, on_submitted=None, default_output_file: str = "session.txt"):
         self.controller = controller
         self.terminal = terminal
         self.install_dir = Path(install_dir).resolve()
@@ -16,6 +16,7 @@ class AgentCommandHandler:
         self.stop = stop
         self.before_submit = before_submit
         self.on_submitted = on_submitted
+        self.default_output_file = default_output_file
 
     def dispatch(self, command: str) -> None:
         text = command.strip()
@@ -50,7 +51,7 @@ class AgentCommandHandler:
                 if verb == "output":
                     words = argument.split(maxsplit=1)
                     if words and words[0].lower() == "file":
-                        destination = words[1].strip() if len(words) == 2 else "session.txt"
+                        destination = words[1].strip() if len(words) == 2 else self.default_output_file
                         if destination.lower() != "off":
                             path = Path(destination)
                             if path.drive and not path.is_absolute():

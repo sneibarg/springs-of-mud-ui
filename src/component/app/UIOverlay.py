@@ -16,9 +16,10 @@ class UIOverlay:
     display_settings: DisplaySettings
     z_index: int = 30
     agent_settings: object | None = None
+    extra_modals: tuple = ()
 
     def modals(self):
-        return tuple(modal for modal in (self.message_dialog, self.agent_settings, self.display_settings, self.connection_settings) if modal is not None)
+        return tuple(modal for modal in (self.message_dialog, *self.extra_modals, self.agent_settings, self.display_settings, self.connection_settings) if modal is not None)
 
     def update(self, ctx) -> None:
         for modal in self.modals():
@@ -36,4 +37,6 @@ class UIOverlay:
         self.display_settings.draw(ctx)
         if self.agent_settings is not None:
             self.agent_settings.draw(ctx)
+        for modal in self.extra_modals:
+            modal.draw(ctx)
         self.message_dialog.draw(ctx)

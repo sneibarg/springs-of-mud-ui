@@ -1,6 +1,6 @@
 # Optional agent integration
 
-The UI embeds the public agent runtime behind an optional dependency boundary. It supports three display modes, independent human/agent terminals, operator commands, settings, saved layout preferences, and coordinated shutdown. The [implementation plan](../reports/springs-of-mud-agentic-player_2026-11-29T145234.md) is the original design; [Terminals](Terminals.md) documents the rendering and focus contracts.
+The UI embeds the public agent runtime behind an optional dependency boundary. It supports four display modes, independent human/agent terminals, operator commands, settings, saved layout preferences, and coordinated shutdown. The [implementation plan](../reports/springs-of-mud-agentic-player_2026-11-29T145234.md) is the original design; [Terminals](Terminals.md) documents the rendering and focus contracts.
 
 ## Use the agent console
 
@@ -12,7 +12,17 @@ The UI embeds the public agent runtime behind an optional dependency boundary. I
 
 `agent-start` starts the idle worker; it does not authenticate or log on. Enter `connect <profile>` in the agent pane and wait for its completed authenticated-account/character-list reply before `logon`. A `Queued` reply only acknowledges submission, and a successful human-pane connect does not authenticate the agent. The UI passes the same active `<install-dir>/resources/connections.json` used by the human pane as an absolute `AgentConfig.connections_path`; it does not use another checkout's catalog or an independent agent path. The companion authentication change makes the selected profile's `server_url` and credentials authoritative, matching the human pane. Agent Settings → Authentication URL is the fallback for profiles with no URL and for injected authentication. Profile telnet settings still choose the game endpoint. Human help uses `ui-list` for the authenticated character list; bare `list` remains a game command.
 
-The Display menu switches between Human + Graphics, Human Text Only, and Human + Agent. Split selects an agent width of 40%, 50%, or 60%; geometry preserves the initialized canvas and clamps both inputs to usable widths. Mode and split save immediately under the installation directory. Saving ordinary display settings preserves these preferences. Older settings default to graphics and a 50% agent split. The restored mode is applied before engine initialization, without starting the runtime.
+The Display menu switches between Human + Graphics, Human Text Only, Human + Agent, and Agent + Agent. Split selects an agent width of 40%, 50%, or 60%; geometry preserves the initialized canvas and clamps both inputs to usable widths. Mode and split save immediately under the installation directory. Saving ordinary display settings preserves these preferences. Older settings default to graphics and a 50% agent split. The restored mode is applied before engine initialization, without starting the runtime.
+
+### Two agent players
+
+Choose **Display -> Agent + Agent** to put Agent 1 on the left and Agent 2 on the right. **Split** controls the left pane's width at 40%, 50%, or 60%. Clicking an input or pressing Tab changes keyboard focus. Each agent owns its runtime, operator input/history, transcript, scroll state, and settings. The human terminal is hidden in this mode; its connection and terminal state remain available when switching back.
+
+Use **Agent -> Settings** for the first player and **Agent 2 -> Settings** for the second. Configure different enabled service-defined agent names, then start each with its own menu or `agent-start` in its pane. Starting either agent preserves an already selected Agent + Agent layout. Starting Agent 2 from another layout opens both panes. Display changes and saved-mode restoration never start workers automatically. Duplicate active agent definitions and known selected/pending character collisions on the same game endpoint are refused.
+
+The first settings file remains `<install-dir>/resources/agent_runtime.json`; the second is `<install-dir>/resources/agent_runtime_2.json`. Both use the shared UI connections catalog. If enabling checkpoints, choose a separate directory for each agent. Bare `output file` writes to `session.txt` for Agent 1 and `session-agent2.txt` for Agent 2; explicit paths remain operator-selected.
+
+Each Agent menu's Start, Stop, and Status controls target that agent only. Both runtimes continue to be polled while hidden. Closing the client stops both and waits for both cleanup results and pending operation deliveries before closing the human connection and window; either runtime's cleanup failure contributes to the client exit code.
 
 Hiding the agent pane leaves its worker running and events being drained. `Agent*` in the menu indicates a running worker; Agent → Status opens its console. **Stop Agent** requests cleanup without closing the human connection. A new Start after cleanup creates a fresh runtime. Settings changes apply on the next start. Known selected and pending character collisions on the same configured game endpoint are refused; the runtime replacement policy is also `N`. Endpoint aliases are not DNS-normalized by this local guard.
 

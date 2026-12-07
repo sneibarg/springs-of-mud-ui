@@ -20,10 +20,12 @@ class AgentSettingsPane:
     Blank storage fields disable saved-profile loading and local checkpoints.
     """
 
-    def __init__(self, x: int, y: int, width: int, height: int, *, install_dir, settings: AgentSettings | None = None, keys=None, shared_connections_path=None):
+    def __init__(self, x: int, y: int, width: int, height: int, *, install_dir, settings: AgentSettings | None = None, keys=None, shared_connections_path=None, slot: str = "agent"):
         if width < 240 or height < 180:
             raise ValueError("Agent settings pane needs at least 240 by 180 pixels")
         self.install_dir = AgentSettings.install_directory(install_dir)
+        AgentSettings.settings_path(self.install_dir, slot=slot)
+        self.slot = slot
         self.x, self.y, self.width, self.height = x, y, width, height
         self.visible = False
         self.page = "Agent"
@@ -32,7 +34,7 @@ class AgentSettingsPane:
         self.shared_connections_path = str(shared_connections_path) if shared_connections_path is not None else None
         if settings is None:
             try:
-                settings = AgentSettings.load(self.install_dir)
+                settings = AgentSettings.load(self.install_dir, slot=self.slot)
             except (OSError, ValueError, TypeError) as error:
                 self.status_message = f"Settings could not load ({type(error).__name__})."
                 self.status_color = 8
@@ -41,7 +43,7 @@ class AgentSettingsPane:
             settings = replace(settings, connections_path=self.shared_connections_path)
         self.settings = settings
         self.tf = TextField()
-        self.frame = ModalFrame(Rect(x, y, width, height), "Agent Settings", text=self.tf)
+        self.frame = ModalFrame(Rect(x, y, width, height), "Agent Settings" if slot == "agent" else "Agent 2 Settings", text=self.tf)
         self.models = {}
         self.fields = {}
         values = asdict(settings)
@@ -85,7 +87,7 @@ class AgentSettingsPane:
             for name in ("connections_path", "checkpoint_directory"):
                 values[name] = values[name] or None
             settings = AgentSettings.from_json(values)
-            settings.save(self.install_dir)
+            settings.save(self.install_dir, slot=self.slot)
         except ValueError as error:
             self.status_message = str(error)
             self.status_color = 8

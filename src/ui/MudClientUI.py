@@ -19,6 +19,7 @@ from ui.layout.DisplayMode import DisplayMode
 from ui.layout.DisplayPreferences import DisplayPreferences
 from ui.agent.AgentRuntimeController import AgentRuntimeController
 from ui.agent.AgentCommandHandler import AgentCommandHandler
+from ui.agent.AgentSession import AgentSession
 from ui.agent.AgentIntegrationError import AgentIntegrationError
 from ui.panes.AgentSettingsPane import AgentSettingsPane
 from ui.ClientShutdown import ClientShutdown
@@ -48,11 +49,7 @@ class MudClientUI:
         self._telnet: TelnetClient | None = None
         self._auth_data: AuthResponse | None = None
         self._human_character_name = None
-        self._agent_character_name = None
-        self._agent_logon_requests = {}
-        self._agent_settings_in_use = None
         self._status_messages = Queue()
-        self.agent_controller = AgentRuntimeController()
         self._character_client: CharacterClient | None = None
         self._character_creation: CharacterCreation | None = None
         self.text_font_name = None
@@ -76,12 +73,17 @@ class MudClientUI:
         self.layout.game_h = int(self.settings.window_height)
         self.scroll_buffer_size = int(self.settings.scroll_buffer)
         self.human_terminal = TerminalState(text_input=TextInput(max_len=2000), scrollback=deque(maxlen=self.scroll_buffer_size), chars_per_line=int(self.settings.chars_per_line), visible_lines=int(self.settings.visible_lines), font_scale=int(self.settings.font_scale), line_spacing=int(self.settings.line_spacing))
-        self.agent_terminal = TerminalState(text_input=TextInput(max_len=2000, clipboard=self.text_input.clipboard), scrollback=deque(maxlen=self.scroll_buffer_size), chars_per_line=self.human_terminal.chars_per_line, visible_lines=self.human_terminal.visible_lines, font_scale=self.human_terminal.font_scale, line_spacing=self.human_terminal.line_spacing)
-        self.agent_terminal.append_text("Use Agent -> Settings, then Start Agent. Type ui-help for operator commands.")
-        self.agent_commands = AgentCommandHandler(self.agent_controller, self.agent_terminal, install_dir, start=self.start_agent, stop=self.stop_agent, before_submit=self._guard_agent_command, on_submitted=self._on_agent_submitted)
+        self.agents = {}
+        for slot in ("agent", "agent2"):
+            terminal = TerminalState(text_input=TextInput(max_len=2000, clipboard=self.text_input.clipboard), scrollback=deque(maxlen=self.scroll_buffer_size), chars_per_line=self.human_terminal.chars_per_line, visible_lines=self.human_terminal.visible_lines, font_scale=self.human_terminal.font_scale, line_spacing=self.human_terminal.line_spacing)
+            terminal.append_text(f"Use {'Agent' if slot == 'agent' else 'Agent 2'} -> Settings, then Start Agent. Type ui-help for operator commands.")
+            session = AgentSession(AgentRuntimeController(), terminal)
+            session.commands = AgentCommandHandler(session.controller, terminal, install_dir, start=lambda slot=slot: self.start_agent(slot), stop=lambda slot=slot: self.stop_agent(slot), before_submit=lambda verb, argument, slot=slot: self._guard_agent_command(verb, argument, slot), on_submitted=lambda future, verb, argument, slot=slot: self._on_agent_submitted(future, verb, argument, slot), default_output_file="session.txt" if slot == "agent" else "session-agent2.txt")
+            self.agents[slot] = session
         self.terminal_focus = TerminalFocus()
         self.human_bounds = Rect(self.layout.ui_x, 10, self.layout.ui_w, self.layout.h - 10)
         self.agent_bounds = Rect(0, 10, 0, self.layout.h - 10)
+        self.agent2_bounds = Rect(0, 10, 0, self.layout.h - 10)
         self.menu_bar = MenuBar(x=0, y=0, width=self.layout.w, height=10)
         self._setup_menus()
         self.chars_per_line = int(self.display_settings.chars_per_line)
@@ -90,9 +92,9 @@ class MudClientUI:
         self.line_spacing = int(self.display_settings.line_spacing)
         self.scroll_offset = 0
         self._refresh_render_mode_layout()
-        self.app = MudClientApp(title="Pyxel MUD Client", layout=self.layout, terminals={"human": self.human_terminal, "agent": self.agent_terminal}, apply_display_settings=self.apply_display_settings, poll_callback=self._poll_sessions, request_close=self.close_app, suspend_input=lambda: self.shutdown.closing)
-        self.shutdown = ClientShutdown(self.agent_controller, self._close_human_connection, self.app.driver.quit)
-        self.gate = ModalGate([self.connection_settings, self.display_settings, self.agent_settings, self.message_dialog])
+        self.app = MudClientApp(title="Pyxel MUD Client", layout=self.layout, terminals={"human": self.human_terminal, **{slot: session.terminal for slot, session in self.agents.items()}}, apply_display_settings=self.apply_display_settings, poll_callback=self._poll_sessions, request_close=self.close_app, suspend_input=lambda: self.shutdown.closing)
+        self.shutdown = ClientShutdown(self.agent_controller, self._close_human_connection, self.app.driver.quit, additional_controllers=(self.agents["agent2"].controller,))
+        self.gate = ModalGate([self.connection_settings, self.display_settings, *(session.settings_pane for session in self.agents.values()), self.message_dialog])
         self._mount_components()
 
         self.log("Connected. Type 'help' and press Enter.")
@@ -111,6 +113,62 @@ class MudClientUI:
                 self.shutdown.exit_code = max(1, code, self.shutdown.exit_code)
         finally:
             self._finish_shutdown()
+
+    @property
+    def agent_controller(self):
+        return self.agents["agent"].controller
+
+    @agent_controller.setter
+    def agent_controller(self, value) -> None:
+        self.agents["agent"].controller = value
+
+    @property
+    def agent_terminal(self):
+        return self.agents["agent"].terminal
+
+    @agent_terminal.setter
+    def agent_terminal(self, value) -> None:
+        self.agents["agent"].terminal = value
+
+    @property
+    def agent_commands(self):
+        return self.agents["agent"].commands
+
+    @agent_commands.setter
+    def agent_commands(self, value) -> None:
+        self.agents["agent"].commands = value
+
+    @property
+    def agent_settings(self):
+        return self.agents["agent"].settings_pane
+
+    @agent_settings.setter
+    def agent_settings(self, value) -> None:
+        self.agents["agent"].settings_pane = value
+
+    @property
+    def _agent_character_name(self):
+        return self.agents["agent"].character_name
+
+    @_agent_character_name.setter
+    def _agent_character_name(self, value) -> None:
+        self.agents["agent"].character_name = value
+
+    @property
+    def _agent_logon_requests(self):
+        return self.agents["agent"].logon_requests
+
+    @_agent_logon_requests.setter
+    def _agent_logon_requests(self, value) -> None:
+        self.agents["agent"].logon_requests = value
+
+    @property
+    def _agent_settings_in_use(self):
+        return self.agents["agent"].settings_in_use
+
+    @_agent_settings_in_use.setter
+    def _agent_settings_in_use(self, value) -> None:
+        self.agents["agent"].settings_in_use = value
 
     @property
     def _show_graphics(self) -> bool:
@@ -193,70 +251,101 @@ class MudClientUI:
 
     def _poll_sessions(self, *, quit_window: bool = True) -> None:
         self._poll_telnet_messages()
-        for update in self.agent_controller.poll(max_events=32, max_completions=4):
-            if update.kind in {"command_result", "command_failed", "command_cancelled"}:
-                self._agent_logon_requests.pop(update.request_id, None)
-            if update.kind == "command_result" and update.operation in {"connect", "logon"}:
-                self._agent_character_name = update.data.get("character_name")
-            self.agent_commands.render_update(update)
+        for session in self.agents.values():
+            for update in session.controller.poll(max_events=32, max_completions=4):
+                if update.generation != session.controller.generation:
+                    continue
+                if update.kind in {"command_result", "command_failed", "command_cancelled"}:
+                    session.logon_requests.pop(update.request_id, None)
+                if update.kind == "command_result" and update.operation in {"connect", "logon"}:
+                    session.character_name = update.data.get("character_name")
+                session.commands.render_update(update)
         self._update_agent_menu()
         self.shutdown.poll(quit_window=quit_window)
 
-    def start_agent(self) -> None:
+    def start_agent(self, slot: str = "agent") -> None:
+        session = self.agents[slot]
         try:
             if self.shutdown.closing:
                 raise AgentIntegrationError("client_closing", "The client is closing.")
-            if self.layout.mode != DisplayMode.HUMAN_AGENT:
+            if slot == "agent2":
+                self.set_display_mode(DisplayMode.AGENT_AGENT)
+            elif self.layout.mode not in (DisplayMode.HUMAN_AGENT, DisplayMode.AGENT_AGENT):
                 self.set_display_mode(DisplayMode.HUMAN_AGENT)
-            settings = replace(self.agent_settings.settings, connections_path=self.connection_settings.connections_path)
-            self.agent_controller.start(settings, self.install_dir)
-            self._agent_settings_in_use = settings
-            self._agent_character_name = None
-            self._agent_logon_requests.clear()
-            self.agent_terminal.append_text(f"Starting agent {settings.agent_name}.")
+            settings = replace(session.settings_pane.settings, connections_path=self.connection_settings.connections_path)
+            for other in self.agents.values():
+                if other is not session and other.controller.active and other.settings_in_use is not None and settings.agent_name.casefold() == other.settings_in_use.agent_name.casefold() and settings.api_base_url.rstrip("/").casefold() == other.settings_in_use.api_base_url.rstrip("/").casefold():
+                    raise AgentIntegrationError("session_busy", "That agent is already running in the other pane. Configure a different agent name.")
+            session.controller.start(settings, self.install_dir)
+            session.settings_in_use = settings
+            session.character_name = None
+            session.logon_requests.clear()
+            session.terminal.append_text(f"Starting agent {settings.agent_name}.")
         except AgentIntegrationError as error:
-            self.agent_terminal.append_text(str(error))
+            session.terminal.append_text(str(error))
         except Exception as error:
-            self.agent_terminal.append_text(f"Agent configuration could not start ({type(error).__name__}). Check Agent Settings.")
+            session.terminal.append_text(f"Agent configuration could not start ({type(error).__name__}). Check Agent Settings.")
         self._update_agent_menu()
 
-    def stop_agent(self) -> None:
-        self.agent_controller.request_stop()
+    def stop_agent(self, slot: str = "agent") -> None:
+        self.agents[slot].controller.request_stop()
         self._update_agent_menu()
 
-    def _guard_agent_command(self, verb: str, argument: str) -> None:
+    def _guard_agent_command(self, verb: str, argument: str, slot: str = "agent") -> None:
         if self.shutdown.closing:
             raise AgentIntegrationError("client_closing", "The client is closing.")
-        if verb == "logon" and self._same_game_endpoint() and self._human_character_name and argument.casefold() == self._human_character_name.casefold():
+        if verb != "logon":
+            return
+        session = self.agents[slot]
+        if self._same_game_endpoint(slot) and self._human_character_name and argument.casefold() == self._human_character_name.casefold():
             raise AgentIntegrationError("session_busy", "That character is already selected in the human pane.")
+        settings = session.settings_in_use
+        for other in self.agents.values():
+            if other is session or not other.controller.active or settings is None or other.settings_in_use is None:
+                continue
+            same_endpoint = settings.telnet_host.casefold() == other.settings_in_use.telnet_host.casefold() and settings.telnet_port == other.settings_in_use.telnet_port
+            characters = {name.casefold() for name in (other.character_name, *other.logon_requests.values()) if name}
+            if same_endpoint and argument.strip().casefold() in characters:
+                raise AgentIntegrationError("session_busy", "That character is already selected in the other agent pane.")
 
-    def _same_game_endpoint(self) -> bool:
-        settings = self._agent_settings_in_use
+    def _same_game_endpoint(self, slot: str = "agent") -> bool:
+        settings = self.agents[slot].settings_in_use
         return settings is not None and settings.telnet_host.casefold() == self._telnet_host.casefold() and settings.telnet_port == self._telnet_port
 
-    def _on_agent_submitted(self, future, verb: str, argument: str) -> None:
+    def _on_agent_submitted(self, future, verb: str, argument: str, slot: str = "agent") -> None:
         if verb == "logon":
-            self._agent_logon_requests[future.request_id] = argument.strip()
+            self.agents[slot].logon_requests[future.request_id] = argument.strip()
 
-    def _agent_header(self) -> str:
+    def _agent_header(self, slot: str = "agent") -> str:
+        label = "AGENT 1" if slot == "agent" else "AGENT 2"
         if self.shutdown.closing:
-            return "AGENT / STOPPING CLIENT"
-        status = self.agent_controller.status
+            return f"{label} / STOPPING CLIENT"
+        controller = self.agents[slot].controller
+        status = controller.status
         if status is None:
-            return "AGENT / STARTING" if self.agent_controller.active else "AGENT / NOT STARTED"
-        return f"AGENT {status.state}/{status.mode} {'online' if status.logged_on else 'offline'}"
+            return f"{label} / STARTING" if controller.active else f"{label} / NOT STARTED"
+        return f"{label} {status.agent_name} {status.state}/{status.mode} {'online' if status.logged_on else 'offline'}"
 
     def _update_agent_menu(self) -> None:
-        self._agent_menu.label = "Agent (stopping)" if self.shutdown.closing or (self.agent_controller.active and self.agent_controller.stopping) else ("Agent*" if self.agent_controller.active else "Agent")
-        self._agent_start_item.enabled = not self.agent_controller.active and not self.agent_controller.pending_count and not self.shutdown.closing
-        self._agent_stop_item.enabled = self.agent_controller.active and not self.agent_controller.stopping
+        for slot, (menu, start_item, stop_item) in self._agent_menu_items.items():
+            controller = self.agents[slot].controller
+            label = "Agent" if slot == "agent" else "Agent 2"
+            menu.label = f"{label} (stopping)" if self.shutdown.closing or (controller.active and controller.stopping) else (f"{label}*" if controller.active else label)
+            start_item.enabled = not controller.active and not controller.pending_count and not self.shutdown.closing
+            stop_item.enabled = controller.active and not controller.stopping and not self.shutdown.closing
 
-    def show_agent_settings(self) -> None:
-        self.agent_settings.show()
+    def show_agent_settings(self, slot: str = "agent") -> None:
+        for session in self.agents.values():
+            session.settings_pane.hide()
+        self.agents[slot].settings_pane.show()
 
-    def show_agent_status(self) -> None:
-        self.set_display_mode(DisplayMode.HUMAN_AGENT)
-        self.agent_commands.show_status()
+    def show_agent_status(self, slot: str = "agent") -> None:
+        if slot == "agent2":
+            self.set_display_mode(DisplayMode.AGENT_AGENT)
+        elif self.layout.mode != DisplayMode.AGENT_AGENT:
+            self.set_display_mode(DisplayMode.HUMAN_AGENT)
+        self.terminal_focus.focused = slot
+        self.agents[slot].commands.show_status()
 
     def _close_human_connection(self) -> None:
         if self._telnet is not None:
@@ -333,6 +422,12 @@ class MudClientUI:
             self.human_terminal.resize_buffer(scroll_buffer)
             self.scroll_buffer_size = scroll_buffer
 
+        for session in self.agents.values():
+            terminal = session.terminal
+            terminal.chars_per_line, terminal.visible_lines, terminal.font_scale, terminal.line_spacing = chars_per_line, visible_lines, font_scale, line_spacing
+            if scroll_buffer:
+                terminal.resize_buffer(scroll_buffer)
+
         if window_height and window_height != self.layout.h:
             self.log("Restart the client to apply the new window height.")
 
@@ -381,7 +476,7 @@ class MudClientUI:
         if verb == "ui-help":
             self.log("Commands: ui-help, list-connections, connect <name>, ui-list, logon <name>, create-char <...>, close-ui")
             self.log("Use Settings -> Connections to authenticate first")
-            self.log("Display selects graphics, human text, or human + agent. Agent* means the agent is still running, even when hidden.")
+            self.log("Display selects graphics, human text, human + agent, or agent + agent. Agent* means the agent is still running, even when hidden.")
             return
         if verb == "list-connections":
             self._handle_list_connections_command()
@@ -415,8 +510,8 @@ class MudClientUI:
                 return
 
             char_name = parts[1]
-            agent_characters = {name.casefold() for name in (self._agent_character_name, *self._agent_logon_requests.values()) if name}
-            if self.agent_controller.active and self._same_game_endpoint() and char_name.casefold() in agent_characters:
+            agent_characters = {name.casefold() for slot, session in self.agents.items() if session.controller.active and self._same_game_endpoint(slot) for name in (session.character_name, *session.logon_requests.values()) if name}
+            if char_name.casefold() in agent_characters:
                 self.log("That character is already selected by the agent runtime.")
                 return
             selected_char = None
@@ -588,7 +683,10 @@ class MudClientUI:
         for bounds, current in ((self.human_bounds, self.layout.human_bounds), (self.agent_bounds, self.layout.agent_bounds)):
             bounds.x, bounds.y, bounds.w, bounds.h = current.bounds()
         panes = {"human": (self.human_terminal, self.human_bounds)}
-        if self.layout.mode == DisplayMode.HUMAN_AGENT:
+        if self.layout.mode == DisplayMode.AGENT_AGENT:
+            self.agent2_bounds.x, self.agent2_bounds.y, self.agent2_bounds.w, self.agent2_bounds.h = self.layout.human_bounds.bounds()
+            panes = {"agent": (self.agent_terminal, self.agent_bounds), "agent2": (self.agents["agent2"].terminal, self.agent2_bounds)}
+        elif self.layout.mode == DisplayMode.HUMAN_AGENT:
             panes["agent"] = (self.agent_terminal, self.agent_bounds)
         self.terminal_focus.configure(panes)
 
@@ -623,16 +721,21 @@ class MudClientUI:
             self.app.add(GameWorld())
 
         self.app.add(self.terminal_focus)
-        self.app.add(TextPane(terminal=self.human_terminal, rect=self.human_bounds, text_renderer=TextRenderer(), focus=self.terminal_focus))
+        if self.layout.mode != DisplayMode.AGENT_AGENT:
+            self.app.add(TextPane(terminal=self.human_terminal, rect=self.human_bounds, text_renderer=TextRenderer(), focus=self.terminal_focus))
+            self.app.add(InputCommand(terminal=self.human_terminal, gate=self.gate, on_command=self.handle_command, focus=self.terminal_focus))
 
         if self.layout.gutter:
             self.app.add(Divider())
 
-        self.app.add(InputCommand(terminal=self.human_terminal, gate=self.gate, on_command=self.handle_command, focus=self.terminal_focus))
-        if self.layout.mode == DisplayMode.HUMAN_AGENT:
-            self.app.add(TextPane(terminal=self.agent_terminal, rect=self.agent_bounds, text_renderer=TextRenderer(), title="AGENT / COMMAND", focus=self.terminal_focus, header=self._agent_header))
-            self.app.add(InputCommand(terminal=self.agent_terminal, gate=self.gate, on_command=self._handle_agent_command, focus=self.terminal_focus))
-        self.app.add(UIOverlay(menu_bar=self.menu_bar, message_dialog=self.message_dialog, connection_settings=self.connection_settings, display_settings=self.display_settings, agent_settings=self.agent_settings))
+        if self.layout.mode in (DisplayMode.HUMAN_AGENT, DisplayMode.AGENT_AGENT):
+            slots = ("agent", "agent2") if self.layout.mode == DisplayMode.AGENT_AGENT else ("agent",)
+            for slot in slots:
+                session = self.agents[slot]
+                bounds = self.agent_bounds if slot == "agent" else self.agent2_bounds
+                self.app.add(TextPane(terminal=session.terminal, rect=bounds, text_renderer=TextRenderer(), title="AGENT / COMMAND", focus=self.terminal_focus, header=lambda slot=slot: self._agent_header(slot)))
+                self.app.add(InputCommand(terminal=session.terminal, gate=self.gate, on_command=session.commands.dispatch, focus=self.terminal_focus))
+        self.app.add(UIOverlay(menu_bar=self.menu_bar, message_dialog=self.message_dialog, connection_settings=self.connection_settings, display_settings=self.display_settings, agent_settings=self.agent_settings, extra_modals=(self.agents["agent2"].settings_pane,)))
         self.app.add(Cursor(cursor_renderer=CursorRenderer()))
 
     def _update_graphics_menu_item_label(self) -> None:
@@ -646,7 +749,7 @@ class MudClientUI:
         file_menu = self.menu_bar.add_menu("File")
         file_menu.add_item("Close", self.close_app)
         display_menu = self.menu_bar.add_menu("Display")
-        self._display_mode_labels = {DisplayMode.HUMAN_GRAPHICS: "Human + Graphics", DisplayMode.HUMAN_TEXT: "Human Text Only", DisplayMode.HUMAN_AGENT: "Human + Agent"}
+        self._display_mode_labels = {DisplayMode.HUMAN_GRAPHICS: "Human + Graphics", DisplayMode.HUMAN_TEXT: "Human Text Only", DisplayMode.HUMAN_AGENT: "Human + Agent", DisplayMode.AGENT_AGENT: "Agent + Agent"}
         self._display_mode_items = {}
         for mode, label in self._display_mode_labels.items():
             display_menu.add_item(label, lambda mode=mode: self.set_display_mode(mode))
@@ -655,14 +758,18 @@ class MudClientUI:
         split_menu = self.menu_bar.add_menu("Split")
         for percent in (40, 50, 60):
             split_menu.add_item(f"Agent width {percent}%", lambda percent=percent: self.set_agent_fraction(percent / 100))
-        self._agent_menu = self.menu_bar.add_menu("Agent")
-        self._agent_menu.add_item("Settings", self.show_agent_settings)
-        self._agent_menu.add_item("Start Agent", self.start_agent)
-        self._agent_start_item = self._agent_menu.items[-1]
-        self._agent_menu.add_item("Stop Agent", self.stop_agent)
-        self._agent_stop_item = self._agent_menu.items[-1]
-        self._agent_stop_item.enabled = False
-        self._agent_menu.add_item("Status", self.show_agent_status)
+        self._agent_menu_items = {}
+        for slot, label in (("agent", "Agent"), ("agent2", "Agent 2")):
+            menu = self.menu_bar.add_menu(label)
+            menu.add_item("Settings", lambda slot=slot: self.show_agent_settings(slot))
+            menu.add_item("Start Agent", lambda slot=slot: self.start_agent(slot))
+            start_item = menu.items[-1]
+            menu.add_item("Stop Agent", lambda slot=slot: self.stop_agent(slot))
+            stop_item = menu.items[-1]
+            stop_item.enabled = False
+            menu.add_item("Status", lambda slot=slot: self.show_agent_status(slot))
+            self._agent_menu_items[slot] = (menu, start_item, stop_item)
+        self._agent_menu, self._agent_start_item, self._agent_stop_item = self._agent_menu_items["agent"]
         settings_menu = self.menu_bar.add_menu("Settings")
         settings_menu.add_item("Connections", self.show_connection_settings)
         settings_menu.add_item("Display", self.show_display_settings)
@@ -679,4 +786,5 @@ class MudClientUI:
 
         self.display_settings = DisplaySettings(pane_x, display_pane_y, pane_width, display_pane_height, self.message_dialog, self, install_dir=self.install_dir)
         agent_width, agent_height = min(360, self.layout.w - 20), min(320, self.layout.h - 20)
-        self.agent_settings = AgentSettingsPane((self.layout.w - agent_width) // 2, max(10, (self.layout.h - agent_height) // 2), agent_width, agent_height, install_dir=self.install_dir, shared_connections_path=self.connection_settings.connections_path)
+        for slot, session in self.agents.items():
+            session.settings_pane = AgentSettingsPane((self.layout.w - agent_width) // 2, max(10, (self.layout.h - agent_height) // 2), agent_width, agent_height, install_dir=self.install_dir, shared_connections_path=self.connection_settings.connections_path, slot=slot)

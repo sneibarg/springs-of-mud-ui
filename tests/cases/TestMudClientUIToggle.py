@@ -20,6 +20,7 @@ from ui.layout.DisplayMode import DisplayMode
 from ui.layout.DisplayPreferences import DisplayPreferences
 from ui.agent.AgentRuntimeController import AgentRuntimeController
 from ui.agent.AgentCommandHandler import AgentCommandHandler
+from ui.agent.AgentSession import AgentSession
 
 spec = importlib.util.spec_from_file_location( "mud_client_ui_module", Path(__file__).resolve().parents[2] / "src" / "ui" / "MudClientUI.py")
 mud_client_ui_module = importlib.util.module_from_spec(spec)
@@ -34,6 +35,7 @@ class TestMudClientUIToggle(unittest.TestCase):
     def _build_ui(self) -> MudClientUI:
         ui = MudClientUI.__new__(MudClientUI)
         ui.layout = Layout(game_w=256, ui_w=400, h=400, game_h=400, gutter=1)
+        ui.agents = {slot: AgentSession(AgentRuntimeController(), TerminalState(text_input=SimpleNamespace(buf="agent draft", max_len=2000))) for slot in ("agent", "agent2")}
         ui.human_terminal = TerminalState(text_input=SimpleNamespace(buf="human draft", max_len=2000))
         ui.agent_terminal = TerminalState(text_input=SimpleNamespace(buf="agent draft", max_len=2000))
         ui.display_preferences = DisplayPreferences()
@@ -44,6 +46,7 @@ class TestMudClientUIToggle(unittest.TestCase):
         ui.agent_commands = AgentCommandHandler(ui.agent_controller, ui.agent_terminal, Path.cwd(), start=Mock(), stop=Mock())
         ui.human_bounds = Rect(ui.layout.ui_x, 10, ui.layout.ui_w, ui.layout.h - 10)
         ui.agent_bounds = Rect(0, 10, 0, ui.layout.h - 10)
+        ui.agent2_bounds = Rect(0, 10, 0, ui.layout.h - 10)
         ui.terminal_focus = TerminalFocus(keys=Mock())
         ui._canvas_width = ui.layout.w
         ui._configured_game_w = 256

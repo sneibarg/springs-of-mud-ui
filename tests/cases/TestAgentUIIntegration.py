@@ -11,6 +11,7 @@ from unittest.mock import Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 from component.input.TextInput import TextInput
+from component.input import Keys
 from tests.mocks import MockKeySource
 from ui.agent.AgentRuntimeController import AgentRuntimeController
 from ui.agent.AgentSettings import AgentSettings
@@ -55,9 +56,186 @@ class TestAgentUIIntegration(unittest.TestCase):
         self.requests.append(future)
         return future
 
-    def build_ui(self):
-        with patch.object(ui_module, "AgentRuntimeController", return_value=self.controller), patch.object(ui_module, "MudClientApp", return_value=self.app), patch.object(ui_module, "TextInput", side_effect=lambda **kwargs: TextInput(clipboard=Mock(), keys=MockKeySource())), patch.object(ui_module.MudClientUI, "_finish_shutdown"):
+    def build_ui(self, second_controller=None):
+        with patch.object(ui_module, "AgentRuntimeController", side_effect=[self.controller, second_controller or AgentRuntimeController()]), patch.object(ui_module, "MudClientApp", return_value=self.app), patch.object(ui_module, "TextInput", side_effect=lambda **kwargs: TextInput(clipboard=Mock(), keys=MockKeySource())), patch.object(ui_module.MudClientUI, "_finish_shutdown"):
             return ui_module.MudClientUI(install_dir=self.directory.name)
+
+    def start_pair(self):
+        second_runtime = runtime_stub()
+        controller = AgentRuntimeController(runtime_factory=lambda *args: second_runtime, config_factory=lambda mapping, **kwargs: mapping)
+        ui = self.build_ui(controller)
+        self.start_agent(ui)
+        ui.agents["agent2"].settings_pane.settings = AgentSettings(agent_name="Second")
+        ui.start_agent("agent2")
+        second_runtime.start.return_value.set_result(None)
+        ui._poll_sessions()
+        return ui, second_runtime
+
+    def test_two_agent_mode_restores_without_starting_and_mounts_only_agent_inputs(self):
+        DisplayPreferences(DisplayMode.AGENT_AGENT, 0.4).save(self.directory.name)
+        ui = self.build_ui()
+        self.assertEqual(ui.layout.mode, DisplayMode.AGENT_AGENT)
+        self.assertEqual((ui.agent_bounds.w, ui.agent2_bounds.w, ui.layout.w), (262, 394, 657))
+        self.assertEqual(ui.terminal_focus.focused, "agent")
+        components = [call.args[0] for call in self.app.add.call_args_list]
+        panes = [component for component in components if type(component).__name__ == "TextPane"]
+        inputs = [component for component in components if type(component).__name__ == "InputCommand"]
+        self.assertEqual([pane.terminal for pane in panes], [ui.agent_terminal, ui.agents["agent2"].terminal])
+        self.assertEqual([component.terminal for component in inputs], [pane.terminal for pane in panes])
+        self.assertFalse(any(type(component).__name__ == "GameWorld" for component in components))
+        self.factory.assert_not_called()
+        self.assertFalse(any(session.controller.active for session in ui.agents.values()))
+
+    def test_both_agents_route_commands_and_hidden_events_independently(self):
+        ui, second_runtime = self.start_pair()
+        second = ui.agents["agent2"]
+        second_future = Future()
+        second_future.request_id, second_future.operation, second_future.accepted = 1, "play", True
+        second_runtime.submit.return_value = second_future
+        ui.agent_commands.dispatch("play")
+        second.commands.dispatch("play")
+        self.assertEqual(self.requests[-1].request_id, second_future.request_id)
+        self.requests[-1].set_result(SimpleNamespace(operation="play", message="First playing.", data={}))
+        second_future.set_result(SimpleNamespace(operation="play", message="Second playing.", data={}))
+        ui.set_display_mode(DisplayMode.HUMAN_TEXT)
+        ui._poll_sessions()
+        self.assertIn("First playing.", ui.agent_terminal.scrollback)
+        self.assertNotIn("Second playing.", ui.agent_terminal.scrollback)
+        self.assertIn("Second playing.", second.terminal.scrollback)
+        self.assertNotIn("First playing.", second.terminal.scrollback)
+        self.assertNotIn("Second playing.", ui.human_terminal.scrollback)
+        ui.set_display_mode(DisplayMode.AGENT_AGENT)
+        ui.stop_agent("agent2")
+        second_runtime.request_stop.assert_called_once()
+        self.runtime.request_stop.assert_not_called()
+        self.assertEqual(ui.layout.mode, DisplayMode.AGENT_AGENT)
+
+    def test_both_agents_preserve_drafts_focus_and_history_across_modes(self):
+        ui = self.build_ui()
+        ui.set_display_mode(DisplayMode.AGENT_AGENT)
+        terminals = [ui.human_terminal, ui.agent_terminal, ui.agents["agent2"].terminal]
+        for index, terminal in enumerate(terminals):
+            terminal.text_input.buf = f"draft {index}"
+            terminal.append_text(f"transcript {index}")
+        ui.terminal_focus.focused = "agent2"
+        ui.set_agent_fraction(0.6)
+        self.assertEqual(ui.terminal_focus.focused, "agent2")
+        ui.set_display_mode(DisplayMode.HUMAN_AGENT)
+        self.assertEqual(ui.terminal_focus.focused, "human")
+        ui.set_display_mode(DisplayMode.AGENT_AGENT)
+        self.assertEqual(ui.terminal_focus.focused, "agent")
+        self.assertEqual([terminal.text_input.buf for terminal in terminals], [f"draft {index}" for index in range(3)])
+        for index, terminal in enumerate(terminals):
+            self.assertIn(f"transcript {index}", terminal.scrollback)
+        self.assertEqual(len({id(terminal.text_input) for terminal in terminals}), 3)
+
+    def test_second_agent_settings_are_independent_and_modal_gated(self):
+        ui = self.build_ui()
+        first, second = ui.agent_settings, ui.agents["agent2"].settings_pane
+        first.models["agent_name"].value = "First"
+        second.models["agent_name"].value = "Second"
+        self.assertTrue(first.save())
+        self.assertTrue(second.save())
+        self.assertEqual(AgentSettings.load(self.directory.name).agent_name, "First")
+        self.assertEqual(AgentSettings.load(self.directory.name, slot="agent2").agent_name, "Second")
+        restored = self.build_ui()
+        self.assertEqual(restored.agents["agent2"].settings_pane.settings.agent_name, "Second")
+        ui.show_agent_settings("agent2")
+        self.assertIn(second, ui.gate.modals)
+        overlay = next(call.args[0] for call in self.app.add.call_args_list if type(call.args[0]).__name__ == "UIOverlay")
+        self.assertIn(second, overlay.modals())
+        self.assertTrue(second.visible)
+        self.assertFalse(first.visible)
+
+    def test_two_agent_shutdown_waits_for_both_and_reports_second_failure(self):
+        ui, second_runtime = self.start_pair()
+        ui.close_app()
+        self.runtime.request_stop.assert_called_once()
+        second_runtime.request_stop.assert_called_once()
+        self.runtime.join.return_value = clean_result()
+        ui._poll_sessions()
+        self.assertFalse(ui.shutdown.finished)
+        self.app.driver.quit.assert_not_called()
+        result = clean_result()
+        result.exit_code, result.error = 1, "OSError"
+        second_runtime.join.return_value = result
+        with self.assertLogs("ui.ClientShutdown", level="ERROR"):
+            ui._poll_sessions()
+        self.assertTrue(ui.shutdown.finished)
+        self.assertEqual(ui.shutdown.exit_code, 1)
+        self.app.driver.quit.assert_called_once()
+
+    def test_character_guards_include_other_agent_pending_requests_and_hidden_human(self):
+        ui, second_runtime = self.start_pair()
+        second = ui.agents["agent2"]
+        ui.agent_commands.dispatch("logon Shared")
+        second.commands.dispatch("logon shared")
+        second_runtime.submit.assert_not_called()
+        self.assertIn("other agent pane", second.terminal.scrollback[-1])
+        self.requests[-1].cancel()
+        ui._poll_sessions()
+        ui._human_character_name = "Human"
+        second.commands.dispatch("logon human")
+        self.assertIn("human pane", second.terminal.scrollback[-1])
+        second.logon_requests[1] = "Second"
+        ui._auth_data = SimpleNamespace(playerCharacterList=[])
+        ui.handle_command("logon Second")
+        self.assertIn("already selected by the agent", ui.human_terminal.scrollback[-1])
+
+    def test_same_agent_definition_cannot_start_twice(self):
+        ui = self.build_ui()
+        self.start_agent(ui)
+        ui.agents["agent2"].settings_pane.settings = AgentSettings(agent_name="example")
+        ui.start_agent("agent2")
+        self.assertFalse(ui.agents["agent2"].controller.active)
+        self.assertIn("already running", ui.agents["agent2"].terminal.scrollback[-1])
+
+    def test_two_agent_click_tab_and_modal_frames_isolate_keyboard_input(self):
+        ui = self.build_ui()
+        self.app.add.reset_mock()
+        ui.set_display_mode(DisplayMode.AGENT_AGENT)
+        components = [call.args[0] for call in self.app.add.call_args_list]
+        handlers = [component for component in components if type(component).__name__ == "InputCommand"]
+        keys = MockKeySource()
+        ui.terminal_focus.keys = keys
+        for session in ui.agents.values():
+            session.terminal.text_input.keys = keys
+        ui.human_terminal.text_input.keys = keys
+        ctx = SimpleNamespace(input=SimpleNamespace(mx=ui.agent2_bounds.x + 5, my=ui.layout.h - 5, click=True), input_consumed=False)
+        keys.press_key(Keys.KEY_A)
+        ui.terminal_focus.update(ctx)
+        for handler in handlers:
+            handler.update(ctx)
+        self.assertEqual(ui.terminal_focus.focused, "agent2")
+        self.assertEqual(ui.agents["agent2"].terminal.text_input.buf, "a")
+        self.assertEqual(ui.agent_terminal.text_input.buf, "")
+        self.assertEqual(ui.human_terminal.text_input.buf, "")
+        keys.clear_all()
+        keys.press_key(Keys.KEY_TAB)
+        keys.press_key(Keys.KEY_RETURN)
+        ctx.input.click = False
+        ui.terminal_focus.update(ctx)
+        for handler in handlers:
+            handler.update(ctx)
+        self.assertEqual(ui.terminal_focus.focused, "agent")
+        self.assertFalse(ui.agents["agent2"].terminal.text_input.history)
+        ui.show_agent_settings("agent2")
+        keys.clear_all()
+        keys.press_key(Keys.KEY_B)
+        ctx.input_consumed = False
+        for handler in handlers:
+            handler.update(ctx)
+        self.assertEqual(ui.agent_terminal.text_input.buf, "")
+
+    def test_display_settings_apply_to_both_agents_and_output_defaults_are_separate(self):
+        ui, second_runtime = self.start_pair()
+        ui.apply_display_settings(70, 18, 2, 8, scroll_buffer=20)
+        for terminal in (ui.human_terminal, *(session.terminal for session in ui.agents.values())):
+            self.assertEqual((terminal.chars_per_line, terminal.visible_lines, terminal.font_scale, terminal.line_spacing, terminal.scrollback.maxlen), (70, 18, 2, 8, 20))
+        ui.agent_commands.dispatch("output file")
+        ui.agents["agent2"].commands.dispatch("output file")
+        self.runtime.submit.assert_called_with("output file " + str(Path(self.directory.name) / "session.txt"))
+        second_runtime.submit.assert_called_with("output file " + str(Path(self.directory.name) / "session-agent2.txt"))
 
     def start_agent(self, ui):
         ui.agent_settings.settings = AgentSettings(agent_name="Example", connections_path="resources/connections.json")
@@ -293,7 +471,7 @@ class TestAgentUIIntegration(unittest.TestCase):
             self.app.run.side_effect = run
             return self.app
         self.runtime.join.return_value = clean_result()
-        with patch.object(ui_module, "AgentRuntimeController", return_value=self.controller), patch.object(ui_module, "MudClientApp", side_effect=make_app), patch.object(ui_module, "TextInput", side_effect=lambda **kwargs: TextInput(clipboard=Mock(), keys=MockKeySource())):
+        with patch.object(ui_module, "AgentRuntimeController", side_effect=[self.controller, AgentRuntimeController()]), patch.object(ui_module, "MudClientApp", side_effect=make_app), patch.object(ui_module, "TextInput", side_effect=lambda **kwargs: TextInput(clipboard=Mock(), keys=MockKeySource())):
             with self.assertRaisesRegex(RuntimeError, "render failed"):
                 ui_module.MudClientUI(install_dir=self.directory.name)
         self.runtime.request_stop.assert_called_once()
@@ -301,7 +479,7 @@ class TestAgentUIIntegration(unittest.TestCase):
 
     def test_keyboard_interrupt_returns_after_cleanup_and_keeps_shutdown_exit_code(self):
         self.app.run.side_effect = KeyboardInterrupt()
-        with patch.object(ui_module, "AgentRuntimeController", return_value=self.controller), patch.object(ui_module, "MudClientApp", return_value=self.app), patch.object(ui_module, "TextInput", side_effect=lambda **kwargs: TextInput(clipboard=Mock(), keys=MockKeySource())):
+        with patch.object(ui_module, "AgentRuntimeController", side_effect=[self.controller, AgentRuntimeController()]), patch.object(ui_module, "MudClientApp", return_value=self.app), patch.object(ui_module, "TextInput", side_effect=lambda **kwargs: TextInput(clipboard=Mock(), keys=MockKeySource())):
             ui = ui_module.MudClientUI(install_dir=self.directory.name)
         self.assertTrue(ui.shutdown.finished)
         self.assertEqual(ui.shutdown.exit_code, 0)
