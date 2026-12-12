@@ -155,11 +155,14 @@ ehthumbs.db
 Desktop.ini
 
 # Application specific
+src/log
 resources/connections.json
 resources/agent_runtime.json
+resources/agent.yml
 state/checkpoints/
 session.txt
 connections.json
+agent.yml
 *.pyxres
 nul
 NUL

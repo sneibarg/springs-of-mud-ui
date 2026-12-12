@@ -47,6 +47,18 @@ class TestAgentCommands(unittest.TestCase):
         self.assertEqual(tuple(self.terminal.scrollback).count("Playing."), 1)
         self.assertNotIn("Operation completed.", self.terminal.scrollback)
 
+    def test_evidence_forms_preserve_selectors_with_safe_echo_and_help(self):
+        for command in ("evidence review", "evidence review 20", "evidence review Stream-AbC_1:42", "evidence discard Stream-AbC_1:42", "evidence discard all"):
+            with self.subTest(command=command):
+                self.handler.dispatch(command)
+                self.controller.submit.assert_called_with(command)
+                self.assertEqual(self.terminal.scrollback[-2], "> evidence")
+        self.handler.dispatch("ui-help")
+        help_text = "\n".join(self.terminal.scrollback)
+        self.assertIn("evidence review [id|offset]", help_text)
+        self.assertIn("evidence discard <id|all>", help_text)
+        self.assertIn("KM acceptance is unchanged", help_text)
+
     def test_session_file_paths_use_install_directory_and_preserve_spaces(self):
         self.handler.dispatch("output file logs/agent session.txt")
         self.controller.submit.assert_called_with("output file " + str((Path.cwd() / "logs/agent session.txt").resolve()))

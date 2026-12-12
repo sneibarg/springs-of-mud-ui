@@ -338,6 +338,30 @@ class TestAgentUIIntegration(unittest.TestCase):
         human.send_line.assert_not_called()
         self.assertEqual(self.controller.status.mode, "idle")
 
+    def test_evidence_review_and_discard_stay_in_agent_pane_and_render_once(self):
+        ui = self.build_ui()
+        self.start_agent(ui)
+        human = Mock()
+        human.poll_line.return_value = None
+        ui._telnet = human
+        before = tuple(ui.human_terminal.scrollback)
+        cases = (("evidence review", '{"pending_review": 1, "items": [{"id": "Stream-AbC:1"}]}'), ("evidence review Stream-AbC:1", '{\n  "id": "Stream-AbC:1",\n  "frame_lines": ["  preserved text  ", ""]\n}'), ("evidence discard Stream-AbC:1", "Discarded 1 review evidence records. KM acceptance is unchanged."), ("evidence discard all", "No matching evidence in the review queue."))
+        for command, reply in cases:
+            with self.subTest(command=command):
+                ui._handle_agent_command(command)
+                self.runtime.submit.assert_called_with(command)
+                future = self.requests[-1]
+                self.assertEqual(future.operation, "evidence")
+                future.set_result(SimpleNamespace(operation="evidence", message=reply, data={}))
+                self.runtime.poll_events.side_effect = [[SimpleNamespace(kind="operation_completed", message="Operation completed.", request_id=future.request_id, operation="evidence", code=None, data={})], []]
+                ui._poll_sessions()
+                ui._poll_sessions()
+                self.assertEqual("\n".join(ui.agent_terminal.scrollback).count(reply), 1)
+        self.assertNotIn("Operation completed.", ui.agent_terminal.scrollback)
+        self.assertEqual(tuple(ui.human_terminal.scrollback), before)
+        human.send_line.assert_not_called()
+        self.assertEqual(self.controller.status.mode, "idle")
+
     def test_close_keeps_polling_until_join_finishes_and_closes_human_once(self):
         ui = self.build_ui()
         self.start_agent(ui)
