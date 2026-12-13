@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ui.agent.AgentIntegrationError import AgentIntegrationError
+from ui.agent.AgentCommandHelp import agent_command_help
 
 
 class AgentCommandHandler:
@@ -24,15 +25,15 @@ class AgentCommandHandler:
             return
         parts = text.split(maxsplit=1)
         verb, argument = parts[0].lower(), parts[1] if len(parts) == 2 else ""
-        allowed = {"ui-help", "agent-start", "agent-stop", "agent-status", "agent-connect", "connect", "list", "logon", "play", "idle", "bootstrap", "explore", "memory", "evidence", "output"}
+        allowed = {"ui-help", "agent-start", "agent-stop", "agent-status", "agent-connect", "connect", "list", "logon", "play", "idle", "bootstrap", "explore", "memory", "wk", "evidence", "output"}
         self.terminal.append_text("> " + (verb if verb in allowed else "[invalid command]"))
         try:
             if any(ord(character) < 32 for character in text):
                 raise AgentIntegrationError("invalid_command", "Use one operator command per line.")
-            if verb in {"ui-help", "agent-start", "agent-stop", "agent-status", "agent-connect"} and argument:
+            if verb in {"agent-start", "agent-stop", "agent-status", "agent-connect"} and argument:
                 raise AgentIntegrationError("invalid_command", "This UI command takes no arguments.")
             if verb == "ui-help":
-                self.terminal.append_text("Agent controls: agent-start, agent-stop, agent-status, agent-connect.\nRuntime commands: connect <profile>, list, logon <character>, play, idle, bootstrap, explore [on|off|cautious|steady|bold], memory, evidence review [id|offset], evidence discard <id|all>, output [on|off|file [path|off]].\nEvidence: review lists queued records; use an offset for another page or an id for details. Discard dismisses review items; KM acceptance is unchanged.\nThe human pane sends game commands. Hiding this pane does not stop the agent.")
+                self.terminal.append_text(agent_command_help(argument))
                 return
             if verb == "agent-start":
                 self.start()

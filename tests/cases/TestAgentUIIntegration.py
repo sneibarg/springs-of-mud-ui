@@ -110,6 +110,59 @@ class TestAgentUIIntegration(unittest.TestCase):
         self.runtime.request_stop.assert_not_called()
         self.assertEqual(ui.layout.mode, DisplayMode.AGENT_AGENT)
 
+    def test_bootstrap_options_route_to_each_agent_and_complete_once_while_hidden(self):
+        ui, second_runtime = self.start_pair()
+        second = ui.agents["agent2"]
+        second_future = Future()
+        second_future.request_id, second_future.operation, second_future.accepted = 1, "bootstrap", True
+        second_runtime.submit.return_value = second_future
+        human = Mock()
+        human.poll_line.return_value = None
+        ui._telnet = human
+        before = tuple(ui.human_terminal.scrollback)
+        self.runtime.status.return_value.mode = "play"
+        ui.agent_commands.dispatch("bootstrap commands")
+        second.commands.dispatch("bootstrap items")
+        self.runtime.submit.assert_called_once_with("bootstrap commands")
+        second_runtime.submit.assert_called_once_with("bootstrap items")
+        first_future = self.requests[-1]
+        self.assertEqual(first_future.request_id, second_future.request_id)
+        first_future.set_result(SimpleNamespace(operation="bootstrap", message="First bootstrap refresh completed.", data={"bootstrap": {"status": "complete"}}))
+        second_future.set_result(SimpleNamespace(operation="bootstrap", message="Second bootstrap refresh completed.", data={"bootstrap": {"status": "incomplete"}}))
+        self.runtime.poll_events.return_value = [SimpleNamespace(kind="operation_completed", message="Operation completed.", request_id=first_future.request_id, operation="bootstrap", code=None, data={})]
+        ui.set_display_mode(DisplayMode.HUMAN_TEXT)
+        ui._poll_sessions()
+        ui._poll_sessions()
+        self.assertEqual(tuple(ui.agent_terminal.scrollback).count("First bootstrap refresh completed."), 1)
+        self.assertEqual(tuple(second.terminal.scrollback).count("Second bootstrap refresh completed."), 1)
+        self.assertNotIn("Second bootstrap refresh completed.", ui.agent_terminal.scrollback)
+        self.assertNotIn("First bootstrap refresh completed.", second.terminal.scrollback)
+        self.assertNotIn("Operation completed.", ui.agent_terminal.scrollback)
+        self.assertEqual(tuple(ui.human_terminal.scrollback), before)
+        human.send_line.assert_not_called()
+        self.assertEqual(self.controller.status.mode, "play")
+        self.assertEqual(second.controller.status.mode, "idle")
+
+    def test_invalid_bootstrap_options_surface_runtime_rejection(self):
+        ui = self.build_ui()
+        self.start_agent(ui)
+        for command in ("bootstrap unknown", "bootstrap areas extra"):
+            with self.subTest(command=command):
+                future = Future()
+                future.request_id, future.operation, future.accepted = 100, "invalid", False
+                error = ValueError("private argument details")
+                error.code, error.retryable = "invalid_command", False
+                future.set_exception(error)
+                self.runtime.submit.side_effect = None
+                self.runtime.submit.return_value = future
+                ui.agent_commands.dispatch(command)
+                self.runtime.submit.assert_called_with(command)
+                self.assertEqual(self.controller.pending_count, 1)
+                ui._poll_sessions()
+                self.assertEqual(self.controller.pending_count, 0)
+                self.assertEqual(ui.agent_terminal.scrollback[-1], "Agent operation failed: invalid_command.")
+                self.assertNotIn("private argument details", "\n".join(ui.agent_terminal.scrollback))
+
     def test_both_agents_preserve_drafts_focus_and_history_across_modes(self):
         ui = self.build_ui()
         ui.set_display_mode(DisplayMode.AGENT_AGENT)
