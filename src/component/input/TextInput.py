@@ -171,7 +171,7 @@ class TextInput:
 
         # Normalize paste for a single-line command clipboard:
         # txt = txt.replace("\r\n", "\n").replace("\r", "\n")
-        txt = txt.split("\n", 1)[0]  # keep first line only
+        txt = txt.replace("\r\n", "\n").replace("\r", "\n").split("\n", 1)[0]  # keep first line only
 
         # Optional: you can filter to ASCII if you want strict 8-bit style
         # txt = "".join(ch for ch in txt if 32 <= ord(ch) <= 126)

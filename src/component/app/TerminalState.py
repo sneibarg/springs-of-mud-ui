@@ -25,6 +25,9 @@ class TerminalState:
     visible_lines: int = 20
     line_spacing: int = 7
     font_scale: int = 1
+    output_anchor: int | None = None
+    output_cursor: int | None = None
+    visual_offsets: tuple[int, ...] = field(default=(), init=False, repr=False)
     _cached_source: tuple[str, ...] | None = field(default=None, init=False, repr=False)
     _cached_columns: int | None = field(default=None, init=False, repr=False)
     _cached_lines: tuple[str, ...] = field(default=(), init=False, repr=False)
@@ -44,8 +47,31 @@ class TerminalState:
             columns = min(columns, self.chars_per_line)
         source = tuple(self.scrollback)
         if source != self._cached_source or columns != self._cached_columns:
-            self._cached_lines = tuple(part for line in source for part in wrap_visual_line(line, columns))
+            if self._cached_source is not None and source[:len(self._cached_source)] != self._cached_source:
+                self.output_anchor = self.output_cursor = None
+            rows, offsets = [], []
+            offset = 0
+            for line in source:
+                for part in wrap_visual_line(line, columns):
+                    rows.append(part)
+                    offsets.append(offset)
+                    offset += len(part)
+                offset += 1  # Only logical lines introduce clipboard newlines.
+            self._cached_lines = tuple(rows)
+            self.visual_offsets = tuple(offsets)
             self._cached_source = source
             self._cached_columns = columns
         self.scroll_offset = min(max(0, self.scroll_offset), max(0, len(self._cached_lines) - 1))
         return self._cached_lines
+
+    def selected_output(self) -> str:
+        if self.output_anchor is None or self.output_cursor is None:
+            return ""
+        start, end = sorted((self.output_anchor, self.output_cursor))
+        return "\n".join(self.scrollback)[start:end]
+
+    def output_ranges(self) -> dict[int, tuple[int, int]]:
+        if self.output_anchor is None or self.output_cursor is None:
+            return {}
+        start, end = sorted((self.output_anchor, self.output_cursor))
+        return {row: (max(0, start - offset), min(len(line), end - offset)) for row, (offset, line) in enumerate(zip(self.visual_offsets, self._cached_lines)) if start < offset + len(line) and end > offset}

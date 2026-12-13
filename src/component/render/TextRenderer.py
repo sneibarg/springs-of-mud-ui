@@ -4,6 +4,7 @@ from typing import Sequence
 from component.geometry.Rect import Rect
 from component.render.abstract.Renderable import Renderable
 from component.render.TextField import TextStyle, TextField
+from component.render.TextLayout import expand_tabs
 
 
 @dataclass(frozen=True)
@@ -45,17 +46,24 @@ class TextRenderer(Renderable):
     def set_state(self, *, x0: int, y0: int, w: int, h: int, title: str, scrollback: Sequence[str], scroll_offset: int, visible_lines: int, line_spacing: int, font_scale: int, prompt: str, input_buf: str, input_cursor: int, has_selection: bool, selection_start: int | None, selection_end: int | None, blink_on: bool, focused: bool = True) -> None:
         self._state = dict(x0=x0, y0=y0, w=w, h=h, title=title, scrollback=scrollback, scroll_offset=scroll_offset, visible_lines=visible_lines, line_spacing=line_spacing, font_scale=font_scale, prompt=prompt, input_buf=input_buf, input_cursor=input_cursor, has_selection=has_selection, selection_start=selection_start, selection_end=selection_end, blink_on=blink_on, focused=focused)
 
-    def draw_pane(self, ctx, *, x0: int, y0: int, w: int, h: int, title: str, scrollback: Sequence[str], scroll_offset: int, visible_lines: int, line_spacing: int, font_scale: int, prompt: str, input_buf: str, input_cursor: int, has_selection: bool, selection_start: int | None, selection_end: int | None, blink_on: bool, focused: bool = True) -> None:
+    def draw_pane(self, ctx, *, x0: int, y0: int, w: int, h: int, title: str, scrollback: Sequence[str], scroll_offset: int, visible_lines: int, line_spacing: int, font_scale: int, prompt: str, input_buf: str, input_cursor: int, has_selection: bool, selection_start: int | None, selection_end: int | None, blink_on: bool, focused: bool = True, output_selection: dict[int, tuple[int, int]] | None = None, output_hint: str = "") -> None:
         pane = Rect(x0, y0, w, h)
 
         ctx.gfx.clip(pane.x, pane.y, pane.w, pane.h)
         try:
             self._draw_pane(ctx, pane)
-            self._draw_header(ctx, pane, title, focused)
+            self._draw_header(ctx, pane, title, focused, output_hint)
 
-            scroll_layout = self._scroll_layout(pane, visible_lines, line_spacing)
-            lines = self._slice_scrollback(scrollback, scroll_layout.max_lines, scroll_offset)
-            self._draw_scrollback(ctx, pane, scroll_layout, lines, font_scale)
+            layout = self._scroll_layout(pane, visible_lines, line_spacing)
+            ctx.gfx.clip(pane.x, layout.y0, pane.w, max(0, layout.h))
+            for row, line, y in self.scroll_rows(pane, scrollback, scroll_offset, visible_lines, line_spacing):
+                if output_selection and row in output_selection:
+                    start, end = output_selection[row]
+                    left = len(expand_tabs(line[:start])) * self.t.s.char_w
+                    right = len(expand_tabs(line[:end])) * self.t.s.char_w
+                    ctx.gfx.rect(pane.x + self.m.pad + left, y, right - left, layout.line_h, 12)
+                self.t.draw_text(ctx, x=pane.x + self.m.pad, y=y, text=line, col=7, scale=max(1, int(font_scale)))
+            ctx.gfx.clip(pane.x, pane.y, pane.w, pane.h)
 
             input_rect = self._input_rect(pane)
             self._draw_input(ctx, input_rect, prompt, input_buf, input_cursor, has_selection, selection_start, selection_end, blink_on and focused, focused)
@@ -66,10 +74,12 @@ class TextRenderer(Renderable):
     def _draw_pane(ctx, pane: Rect) -> None:
         pane.fill(ctx, 0)
 
-    def _draw_header(self, ctx, pane: Rect, title: str, focused: bool = True) -> None:
+    def _draw_header(self, ctx, pane: Rect, title: str, focused: bool = True, hint: str = "") -> None:
         header = Rect(pane.x, pane.y, pane.w, self.m.header_h)
         header.fill(ctx, 1)
         self.t.draw_text(ctx, x=pane.x + self.m.pad, y=pane.y + 2, text=title, col=11 if focused else 7)
+        if hint and (len(title) + len(hint) + 2) * self.t.s.char_w <= pane.w - 2 * self.m.pad:
+            self.t.draw_text(ctx, x=pane.x + pane.w - self.m.pad - len(hint) * self.t.s.char_w, y=pane.y + 2, text=hint, col=10)
 
     def _scroll_layout(self, pane: Rect, visible_lines: int, line_spacing: int) -> _ScrollLayout:
         scroll_y0 = pane.y + (self.m.scroll_y0 - self.m.header_y)
@@ -77,6 +87,13 @@ class TextRenderer(Renderable):
         line_h = max(1, int(line_spacing))
         max_lines = min(int(visible_lines), max(1, scroll_h // line_h))
         return _ScrollLayout(scroll_y0, scroll_h, line_h, max_lines)
+
+    def scroll_rows(self, pane: Rect, scrollback: Sequence[str], scroll_offset: int, visible_lines: int, line_spacing: int) -> list[tuple[int, str, int]]:
+        layout = self._scroll_layout(pane, visible_lines, line_spacing)
+        end = max(0, len(scrollback) - scroll_offset)
+        start = max(0, end - layout.max_lines)
+        y = layout.y0 + layout.h - (end - start) * layout.line_h
+        return [(row, scrollback[row], y + (row - start) * layout.line_h) for row in range(start, end)]
 
     @staticmethod
     def _slice_scrollback(scrollback: Sequence[str], max_lines: int, scroll_offset: int) -> list[str]:

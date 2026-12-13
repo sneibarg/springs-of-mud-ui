@@ -99,6 +99,7 @@ class MudClientUI:
 
         self.log("Connected. Type 'help' and press Enter.")
         self.log("Left pane is your render surface; right pane is scrollback + clipboard.")
+        self.log("Drag over output, Ctrl+C to copy. Click command box, Ctrl+V to paste.")
         self.log(f"Scroll buffer initialized: {self.scrollback.maxlen} lines")
         self.log(f"Text wrapping at: {self.chars_per_line} chars per line")
         self.log(f"Text pane width: {self.layout.ui_w}px (~{self.layout.ui_w // 4} chars visible)")
